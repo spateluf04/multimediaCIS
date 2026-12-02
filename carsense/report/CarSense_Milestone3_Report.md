@@ -103,7 +103,35 @@ Errors are always JSON with an `error` message: 400 for bad input or a file that
 
 ## Audio Analyzer and Matcher
 
-[Audio owner: how dominant pitch, loudness and repetition rate are extracted, how a recording is compared with the 27 reference clips, and how the similarity score is computed. Include a snippet of the key function.]
+*Author: Kush Patel*
+
+The audio part takes a recording and figures out which car sound it is closest to. It is built only with Python's standard library, so it doesn't need any extra installs (Table 2). `AudioClip` opens the recording, which the Session Controller has already turned into a standard WAV file. `AudioAnalyzer` then looks at the first 10 seconds and measures three main things. The dominant pitch is how high or low the sound mostly is. The loudness is how loud the sound is on average and how much it goes up and down. The repetition rate is how often the sound repeats, like a knock or a tick happening a few times a second, along with how steady that repeating is. It also measures a few extra things about the sound, such as how bright or noisy it is, which helps tell apart sounds like hissing and whining.
+
+`AudioMatcher` measures all 27 reference clips once when the server starts. When a recording comes in, it measures the recording the same way and puts the numbers on the same scale so no single measurement counts more than the others. It then finds the reference clip that is closest to the recording, and that clip's sound type is the answer (Figure 10). It also gives a similarity score from 0 to 1, where 1 means a perfect match.
+
+```python
+def rank(self, features: AudioFeatures, exclude: str | None = None):
+    v = self._standardize(feature_vector(features))
+    best: dict[str, tuple[float, str]] = {}
+    for clip_id, sound, ref in zip(self.ids, self.sounds, self._vectors):
+        if clip_id == exclude:
+            continue
+        d = self._distance(v, ref)
+        if sound not in best or d < best[sound][0]:
+            best[sound] = (d, clip_id)
+    ranked = sorted(best.items(), key=lambda kv: kv[1][0])
+    return [{"sound": s, "clip": c, "distance": round(d, 4),
+             "similarity": round(math.exp(-d / self.scale), 3)}
+            for s, (d, c) in ranked]
+
+def match(self, wav_path: str | Path) -> dict[str, Any]:
+    top = self.rank(self.analyzer.analyze(AudioClip.load(wav_path)))[0]
+    return {"sound": top["sound"], "similarity": top["similarity"]}
+```
+
+*Figure 10. `AudioMatcher.rank` and `match`, called by the Session Controller for every recording.*
+
+The Session Controller calls `match()` and gets back the closest sound and its similarity score. This becomes the audio fact that meta-rule M2 uses to raise confidence when the recording agrees with the driver's answers. The `exclude` option lets us leave one clip out, which is how we tested each clip against the other 26 in Section 3.4.
 
 ## Knowledge Base
 
@@ -223,7 +251,8 @@ In the first run the recording raises R1 from 0.70 to 0.90 through M2. In the se
 - With every rule at certainty 0.70 and a partial factor of 0.6, a partial match needs at least 72% of its conditions to reach the 0.30 threshold. In practice only R8, which has four conditions, can appear as an alternative; a three-condition rule matching two of three scores 0.28 and is dropped.
 - The engine does not chain rules, and all twelve rules share the same certainty instead of values tuned per rule by the expert.
 - Only CC0 reference clips were used. Knocking and squealing are real recordings of those faults, but some clicking, ticking and grinding clips are stand-ins (for example a 12 V solenoid for a starter click, and engine idle for lifter tick) because no CC0 recording of the exact fault was available.
-- [Audio owner: limitations of the audio features and matcher.]
+- Most of the measurements are averaged over the whole recording, so steady background noise from the engine or road can drown out short sounds like knocks, ticks and clunks.
+- There are only three reference clips for each sound, so a recording made in a noisy place or on a different phone may not be close to any of them. The similarity score shows how close the closest clip is, not how likely the answer is to be right.
 - The controller keeps no session state between requests: each diagnosis is computed from scratch, which is fast (Table 5) but means there is no history of earlier attempts.
 - A recording is limited to 30 seconds and 10 MB and needs ffmpeg on the server. Without the audio matcher or ffmpeg the API still diagnoses from answers but refuses recordings with HTTP 503.
 - [Sheehan: limitations of the interface.]
@@ -296,7 +325,11 @@ Table: Table 5. Performance timings.
 
 ## Audio Matching Accuracy
 
-[Audio owner: Table 4, leave-one-out accuracy over the 27 reference clips (3 per sound type) and the confusion matrix. Comment on which sound types are confused and why.]
+To test the matcher, we took each of the 27 reference clips out one at a time and checked whether the other 26 matched it to the right sound (Table 4). It got the right sound for 9 of 27 clips, which is 33% compared with 11% from random guessing, and the right sound was in its top three picks almost half the time. The full results are in `report/logs/audio_eval.txt`.
+
+Hissing was matched correctly every time because it sounds like steady noise, which is very different from the other sounds. Squealing, clicking and humming were right 2/3 times. Knocking, ticking, clunking and whining were the hardest and often got mixed up with each other. These clips all have a steady engine sound in the background, and since most of our measurements are averaged over the whole clip, that background sound covers up the short knocks and ticks that make them different. Some of the clips are also stand-ins rather than real recordings of that problem, and with only 2 other clips of each sound to compare against, 1 unusual clip can throw off the match.
+
+Because of this, the audio match only supports the driver's answers and never replaces them. If it agrees, confidence goes up, and if it disagrees, the system just adds a note (Section 3.5).
 
 Table: Table 4. Audio matching accuracy (leave-one-out).
 
