@@ -16,15 +16,17 @@ date: "December 2, 2026"
 
 **Demo video:** [Edib: unlisted YouTube link]
 
-**Source code:** [Dipak: repository link]
+**Source code:** <https://github.com/spateluf04/multimediaCIS> (project in the `carsense/` folder)
 
 # Implementation Details
 
 ## System Overview
 
-[Dipak: two or three sentences on what CarSense does and how the seven modules fit together. Point to Figure 1 and Table 1.]
+CarSense helps a driver work out what is wrong with a car from the noise it makes. The driver answers four guided questions (what the noise sounds like, when it happens, where it comes from, and any other symptoms), can play 27 reference clips to find the closest sound, and can record or upload the noise itself. The system returns ranked diagnoses with urgency, safe-to-drive advice, the part involved with its image, repair video and cost, and a plain-language explanation of the rules behind each result.
 
-[Dipak: Figure 1, architecture diagram of the seven modules and the data passed between them. Save as `figures/fig1_architecture.png` and replace this line with `![](figures/fig1_architecture.png)`.]
+The system has seven modules (Figure 1, Table 1). The TypeScript User Interface talks only to the Session Controller, a Flask app. The controller converts any recording to 16 kHz mono WAV and hands it to the Audio Analyzer and Audio Matcher, which return the closest reference sound and a similarity score. It then turns the answers and that match into facts in working memory, runs the Inference Engine over the rules loaded by the Knowledge Base, and asks the Explanation Module to put each result into words. Reference clips, part images and videos are served from the `media/` folder.
+
+![](figures/fig1_architecture.png)
 
 *Figure 1. CarSense architecture.*
 
@@ -32,32 +34,34 @@ Table: Table 1. Modules and classes.
 
 | Module | Class | Responsibility | Owner |
 |---|---|---|---|
-| User Interface | (TypeScript) | [UI owner] | [name] |
-| Session Controller | `SessionController` | [Controller owner] | [name] |
-| Audio Analyzer | `AudioClip`, `AudioAnalyzer` | [Audio owner] | [name] |
-| Audio Matcher | `AudioMatcher` | [Audio owner] | [name] |
+| User Interface | (TypeScript) | Question, recording and results screens; plays reference clips | Sheehan Rahman |
+| Session Controller | `SessionController`, Flask `app.py` | Validates requests, converts recordings, runs the engine, joins part media and explanations | Dipak Mehta |
+| Audio Analyzer | `AudioClip`, `AudioAnalyzer` | Dominant pitch, loudness and repetition rate of a recording | Kush Patel |
+| Audio Matcher | `AudioMatcher` | Closest reference sound and its similarity | Kush Patel |
 | Knowledge Base | `KnowledgeBase` | Loads and cross-checks the rule, part and question files | Samir Patel |
-| Knowledge Base | `Part` | One car part with its name, cost level and media | Samir Patel, [KB owner] |
+| Knowledge Base | `Part` | One car part with its name, cost level and media | Samir Patel, Edib Music |
 | Inference Engine | `Fact` | One immutable piece of evidence from the user or the audio matcher | Samir Patel |
 | Inference Engine | `WorkingMemory` | All facts for one session; several values per name | Samir Patel |
 | Inference Engine | `Rule` | One diagnostic rule; reports matched and missing conditions | Samir Patel |
 | Inference Engine | `InferenceEngine` | Matches rules, applies meta-rules M1 to M3, ranks results | Samir Patel |
 | Inference Engine | `Diagnosis` | One ranked result with confidence and its reasoning trace | Samir Patel |
-| Explanation Module | `ExplanationBuilder` | [Explanation owner] | [name] |
+| Explanation Module | `ExplanationBuilder` | Turns each result's trace into plain-language reasons, warnings and a summary | Dipak Mehta |
 
 ## Languages, Libraries and Frameworks
+
+The backend is Python 3.11. The reasoning core and the Explanation Module use only the standard library, Flask is the only web dependency, and recordings are converted with the ffmpeg command-line tool rather than a Python audio library, so the backend installs with one `pip install -r requirements.txt`. The interface is TypeScript built with Vite (Table 2).
 
 Table: Table 2. Languages, libraries and tools.
 
 | Part of the system | Language or tool | Version | Used for |
 |---|---|---|---|
-| Reasoning core and knowledge base loader | Python, standard library only | 3.11 | Facts, rules, inference, validation |
-| Backend tests | pytest | 8.3.3 | Unit and integration tests |
-| Session Controller | Flask | [Controller owner] | HTTP API between the UI and the backend |
-| Audio Analyzer and Matcher | [Audio owner] | [version] | Pitch, loudness and repetition rate |
-| User Interface | TypeScript with Vite | [UI owner] | Question, recording and results screens |
-| Reference clip preparation | ffmpeg | 9.0 | Trimming and converting clips to 16 kHz mono WAV |
-| Report | pandoc | 3.x | Building this document from Markdown |
+| Reasoning core, knowledge base loader, Explanation Module | Python, standard library only | 3.11 | Facts, rules, inference, validation, explanation text |
+| Backend tests | pytest | 8.3.3 | Unit, API and integration tests |
+| Session Controller | Flask (with Werkzeug) | 3.1.3 | HTTP API between the UI and the backend, serving media files |
+| Audio Analyzer and Matcher | [Kush: language and libraries] | [version] | Pitch, loudness and repetition rate |
+| User Interface | TypeScript with Vite | [Sheehan: version] | Question, recording and results screens |
+| Reference clips and user recordings | ffmpeg | 6.1 or newer | Trimming clips and converting recordings to 16 kHz mono WAV |
+| Report | pandoc, LibreOffice | 3.x, 24.x | Building this document from Markdown, exporting the PDF |
 
 ## User Interface
 
@@ -69,7 +73,33 @@ Table: Table 2. Languages, libraries and tools.
 
 ## Session Controller
 
-[Controller owner: the Flask endpoints, the request and response format, and how a request becomes a `WorkingMemory`, an engine run and an explanation. A short code snippet of the main endpoint works well here.]
+*Author: Dipak Mehta*
+
+The Session Controller is a thin Flask app (`backend/app.py`) in front of a `SessionController` class, so the logic can be tested without HTTP. It loads and validates the knowledge base once at startup and exposes four endpoints: `GET /api/questions` returns the questions in the order the UI asks them, `GET /api/clips` returns the 27 reference clips with playable `/media/...` URLs, `POST /api/match` turns a recording into an audio match, and `POST /api/diagnose` returns the full result. The full contract is in `docs/http-api.md`.
+
+`POST /api/diagnose` takes the answers as JSON, or as a form with an optional `recording` file. Every answer is checked against `questions.json` first: an unknown question or option, or a list where one value is expected, returns HTTP 400 with every problem listed, so a bad request never reaches the engine. A recording is written to a temporary folder and converted by ffmpeg to 16 kHz mono 16-bit WAV, cut to 30 seconds, and passed to Kush Patel's `AudioMatcher`, whose `{"sound", "similarity"}` result becomes the audio fact. The response is the engine's output with two additions to each diagnosis: the `part` record (name, description, image and video URLs, cost range) and the `explanation` (Figure 8).
+
+```python
+def diagnose(self, answers, audio=None):
+    answers = self.validate_answers(answers)
+    audio = self.validate_audio(audio)
+    wm = WorkingMemory.from_answers(answers, audio)
+    result = self.engine.run(wm)
+    diagnoses = []
+    for d in result["diagnoses"]:
+        item = d.to_dict()
+        item["part"] = self.part_details(d.part_id)
+        item["explanation"] = self.explainer.explain(d)
+        diagnoses.append(item)
+    return {"diagnoses": diagnoses, "warnings": result["warnings"],
+            "warning_details": self.explainer.warnings(result["warnings"]),
+            "uncertain": result["uncertain"], "summary": self.explainer.summary(result),
+            "answers": answers, "audio": audio}
+```
+
+*Figure 8. `SessionController.diagnose`, called by `POST /api/diagnose`.*
+
+Errors are always JSON with an `error` message: 400 for bad input or a file that is not audio, 413 for uploads over 10 MB, and 503 when a recording arrives but the matcher or ffmpeg is not installed. `GET /api/health` reports whether audio matching is available, so the UI can hide the record button instead of failing.
 
 ## Audio Analyzer and Matcher
 
@@ -132,7 +162,23 @@ def run(self, wm: WorkingMemory) -> dict[str, Any]:
 
 ## Explanation Module
 
-[Explanation owner: how `ExplanationBuilder` turns the matched and missing conditions and the meta-rule notes into plain-language text for the results screen. Include a short example of its output.]
+*Author: Dipak Mehta*
+
+`ExplanationBuilder` writes the text on the results screen from the trace each `Diagnosis` already carries, so the explanation always matches what the engine actually did. For every result it produces a one-line summary (fired or partial, confidence, how many of the rule's conditions matched), one sentence per matched condition under "because", one per missing condition, a rewrite of each meta-rule note, and the urgency, safety and cost advice. Each condition type has its own wording: `is` and `any` read as what the driver said ("You hear it when you brake"), and a `not` condition reads as what the driver did not report ("You did not notice a sweet smell"). When a `not` condition fails, the text says the answer points away from that cause. Answer values are phrased from a small table, with the option label from `questions.json` as a fallback, so a new answer option still gets readable text. The builder also gives the `STOP_DRIVING` and `SEE_MECHANIC` codes a title and advice, and writes one summary line for the whole result. Below is its output for an unclear hissing noise, where R8 is only a partial match:
+
+```
+Closest match: Vacuum leak (32% confidence). CarSense is not confident about this.
+Vacuum leak is possible (32% confidence). Rule R8 matches 3 of 4 conditions.
+  Because: The noise is hissing. It comes from under the hood, the top of the
+           engine or the bottom of the engine. You did not notice a sweet smell.
+  Missing: You did not report a rough or shaky idle.
+  Advice:  Urgency: Medium. Safe to drive: Yes. Repair cost: Low.
+See a mechanic: CarSense could not find a confident match for your answers.
+```
+
+*Figure 9. Explanation for hissing under the hood with no other symptoms.*
+
+When a recording agrees with the rule's sound, the M2 note becomes "Your recording sounds most like squealing (80% similar), which supports this, so confidence went up by 20%." When it disagrees, the text says the driver's own answer was kept.
 
 ## Multimedia Integration
 
@@ -142,19 +188,31 @@ def run(self, wm: WorkingMemory) -> dict[str, Any]:
 
 ## Execution Flow
 
-[Controller owner: walk through Figure 6 from input to output. The eight steps from the design are: (1) the user answers guided questions and listens to reference clips; (2) the user can upload or record the noise; (3) the recording is analyzed and matched to the closest reference sound; (4) answers and the audio match become facts; (5) the inference engine applies the rules; (6) the meta-rules rank the results and add warnings; (7) the results screen shows the diagnosis, part image and video, cost, safety advice and explanation; (8) the user can change answers and try again.]
+*Author: Dipak Mehta*
 
-[Controller owner: Figure 6, execution flow diagram. Save as `figures/fig6_flow.png`.]
+Figure 6 shows one session. (1) The UI loads the questions and reference clips from `/api/questions` and `/api/clips`, and the driver answers while playing clips to compare. (2) The driver can record the noise in the browser or upload a file; the controller converts it to 16 kHz mono WAV. (3) The Audio Analyzer extracts pitch, loudness and repetition rate and the Audio Matcher returns the closest of the 27 reference sounds with a similarity score. Without a recording, steps 2 and 3 are skipped. (4) The controller validates the answers and builds a `WorkingMemory` with one fact per answer, plus the audio fact. (5) The engine checks all twelve rules once, keeping fired rules and partial matches of at least 0.30. (6) M2 adjusts confidence using the audio match, the results are ranked, M1 adds Stop driving for any Critical result, and M3 adds See a mechanic when the result is weak. (7) The controller adds each result's part media and explanation, and the UI shows them with the warnings. (8) The response echoes the answers that were used, so the driver can go back, change one and run again.
+
+![](figures/fig6_flow.png)
 
 *Figure 6. Execution flow from user input to results.*
 
 ## Data, Rules and Multimedia Interaction
 
-[Controller owner: how a request moves between the UI, controller, audio modules, engine and explanation module. The "How facts, rules and meta-rules interact" paragraph in Section 1.7 can be reused or shortened here.]
+The modules share data only through small, fixed formats documented in `docs/core-api.md` and `docs/http-api.md`. The UI sends answers as option IDs, never display text. The audio modules hand back one dictionary, `{"sound", "similarity"}`, which becomes a single audio fact. The engine reads only facts and returns `Diagnosis` objects that carry their own matched and missing conditions and meta-rule notes (Section 1.7), and the Explanation Module reads only those. Multimedia joins in at the end: each diagnosis names a `part_id`, and the controller looks up that part's image, video and cost range and turns local file paths into `/media/...` URLs. Because the audio match is just another fact that M2 can weigh, the system works without a recording, and a recording can support the driver's answer but never override it.
 
 ## Example Runs
 
-[Controller and UI owners: two or three complete runs, for example worn brake pads with a matching recording (R1 boosted by M2), rod knock (R5 with the Stop driving warning from M1), and an unclear hissing case (R8 as a partial match, flagged uncertain by M3). Show the results screen for at least one.]
+Table 7 shows three complete runs through `POST /api/diagnose`, taken from `test_app.py`.
+
+Table: Table 7. Example runs.
+
+| Input | Top result | Confidence | Warnings | What the explanation says |
+|---|---|---|---|---|
+| Squealing, when braking, wheels; recording matched squealing at 0.80 | R1 Worn brake pads (fired) | 0.90 | none | All 3 conditions match; the recording supports it, +20% |
+| Knocking, with engine speed, bottom of the engine | R5 Rod knock (fired) | 0.70 | Stop driving | Critical: have the car towed or inspected before driving |
+| Hissing, under the hood, no symptoms | R8 Vacuum leak (partial) | 0.32 | See a mechanic | 3 of 4 conditions; no rough idle reported (Figure 9) |
+
+In the first run the recording raises R1 from 0.70 to 0.90 through M2. In the second, M1 puts Stop driving first because R5 is Critical. In the third, nothing fires, so M3 flags the result as uncertain and the driver is told to see a mechanic. Changing the third run's symptoms to "running hot" makes R7, a coolant leak, fire at 0.70, with R8 kept as a partial alternative.
 
 [UI owner: Figure 5, results screen. Save as `screenshots/fig5_results.png`.]
 
@@ -166,15 +224,15 @@ def run(self, wm: WorkingMemory) -> dict[str, Any]:
 - The engine does not chain rules, and all twelve rules share the same certainty instead of values tuned per rule by the expert.
 - Only CC0 reference clips were used. Knocking and squealing are real recordings of those faults, but some clicking, ticking and grinding clips are stand-ins (for example a 12 V solenoid for a starter click, and engine idle for lifter tick) because no CC0 recording of the exact fault was available.
 - [Audio owner: limitations of the audio features and matcher.]
-- [UI and Controller owners: limitations of the interface and integration.]
+- The controller keeps no session state between requests: each diagnosis is computed from scratch, which is fast (Table 5) but means there is no history of earlier attempts.
+- A recording is limited to 30 seconds and 10 MB and needs ffmpeg on the server. Without the audio matcher or ffmpeg the API still diagnoses from answers but refuses recordings with HTTP 503.
+- [Sheehan: limitations of the interface.]
 
 # Testing and Evaluation
 
 ## Test Cases
 
-[Testing owner: one or two sentences on the overall test strategy, then complete Table 3 with the rows for the other modules.]
-
-The backend core has 188 pytest tests, all passing on Python 3.11.9. `test_engine.py` has one case per rule that checks the problem, urgency, safe-to-drive advice and cost, plus cases for each meta-rule, partial matches, ties, empty input and unknown answer values. It also compares the two sample responses in the team's API contract field by field, so the controller and UI are built against output the engine really produces.
+Each module is tested on its own with pytest, and the Session Controller tests then run the real knowledge base, engine and Explanation Module together through Flask's test client, so the API is tested end to end without a browser. The backend has 283 tests, all passing on Python 3.11 (Table 3). The reasoning core accounts for 188 of them. `test_engine.py` has one case per rule that checks the problem, urgency, safe-to-drive advice and cost, plus cases for each meta-rule, partial matches, ties, empty input and unknown answer values. It also compares the two sample responses in the team's API contract field by field, so the controller and UI are built against output the engine really produces.
 
 Table: Table 3. Test cases.
 
@@ -187,9 +245,10 @@ Table: Table 3. Test cases.
 | `test_knowledge_base.py` | Real `kb/` files, every rule can fire, 18 kinds of bad data | 36 | Pass |
 | `test_engine.py` | All 12 rules, M1 to M3, partials, ties, edge cases | 38 | Pass |
 | `test_clips.py` | 27 reference clips: count, format, credits, license | 30 | Pass |
-| [Audio owner] | [Audio Analyzer and Matcher] | [n] | [result] |
-| [Controller owner] | [API endpoints] | [n] | [result] |
-| [UI owner] | [UI tests or manual checklist] | [n] | [result] |
+| [Kush: `test_audio_analyzer.py`, `test_audio_matcher.py`] | [Audio Analyzer and Matcher] | [n] | [result] |
+| `test_explanation.py` | Wording of every condition type and answer, meta-rule notes, warnings, summaries, every rule's explanation | 34 | Pass |
+| `test_app.py` | All endpoints, the two API examples, part and explanation in each result, 22 kinds of bad input, recording conversion, upload limits, missing matcher or ffmpeg | 61 | Pass |
+| [Sheehan] | [UI tests or manual checklist] | [n] | [result] |
 
 ## Inference Output
 
@@ -232,7 +291,8 @@ Table: Table 5. Performance timings.
 | Knowledge base load and validate | 1.3 ms | Once at startup |
 | [Audio owner: feature extraction for one recording] | [ms] | |
 | [Audio owner: matching against 27 clips] | [ms] | |
-| [Controller owner: full request, answers to response] | [ms] | |
+| `POST /api/diagnose`, answers to full response | 0.35 ms | Average of 4 scenarios, Flask test client |
+| `POST /api/diagnose` with a 4 s recording | 56 ms | Upload and ffmpeg conversion; matcher time not included |
 
 ## Audio Matching Accuracy
 
@@ -246,39 +306,83 @@ Table: Table 4. Audio matching accuracy (leave-one-out).
 
 ## Robustness and User Interaction
 
-[Testing owner: behavior with bad or missing input (empty answers, no recording, a noisy recording), and feedback from any user trials, including Himal Patel's review of the reference clips.]
+Bad input is rejected at the controller before it reaches the engine. Unknown questions or options, a list where one answer is expected, a similarity outside 0 to 1, and malformed JSON all return HTTP 400 with every problem listed in one response, so the UI can show them together. Missing and blank answers are allowed: with no answers at all the engine returns no diagnosis, M3 marks the result uncertain and the driver is told to see a mechanic. Diagnosis never depends on a recording. A file that is not audio, an empty file or one shorter than half a second returns 400 with a plain message; a file over 10 MB returns 413; a long recording is cut to 30 seconds. A recording that disagrees with the driver's chosen sound only adds a note, and an audio match with no answers produces no diagnosis, so a noisy recording cannot cause a wrong result on its own. All of these cases are in `test_app.py`.
+
+[Sheehan: feedback from the user trials. Samir: Himal Patel's review of the reference clips.]
 
 # Results
 
-[Testing owner: summarize the results of Tables 3 to 5 in Table 6 and two or three sentences. Section 4 and Section 5 together are worth 10%.]
+All 283 backend tests pass (Table 6). Each of the twelve rules fires on its own scenario, each meta-rule behaves as designed, and the API returns the documented format with part details and an explanation for every result. A full diagnosis takes about 0.35 ms through the API, and a 4-second recording adds about 56 ms for upload and conversion, so the system responds instantly from the driver's point of view.
 
 Table: Table 6. Summary of test results.
 
 | Area | Tests or trials | Passed | Key number |
 |---|---|---|---|
 | Backend core (reasoning and knowledge base) | 188 | 188 | 0.1 ms per diagnosis |
-| [Audio] | | | [accuracy] |
-| [Controller and UI] | | | |
+| Session Controller and Explanation Module | 95 | 95 | 0.35 ms per request |
+| [Kush: Audio] | | | [accuracy] |
+| [Sheehan: UI trials] | | | |
 
 # Discussion and Improvements
 
 ## Strengths
 
-[Team: for example, every diagnosis is explained from the engine's own trace; the knowledge base is checked at startup; audio supports the user's answers but never overrides them.]
+- Every diagnosis is explained from the engine's own trace, so the text on screen always matches the reasoning, including why a likely cause was only a partial match.
+- The knowledge base is cross-checked at startup and every request is validated against it, so typos and bad input fail with a clear message instead of a silently wrong answer.
+- Audio supports the driver's answers but never overrides them, and the system still works fully without a recording.
+- Each module has a small, documented interface and its own tests, which let five people build in parallel and made the API easy to test end to end.
 
 ## Weaknesses
 
-[Team: draw on Section 2.4.]
+- The rules use one shared certainty and no chaining, so confidence numbers are coarse and few near matches appear as alternatives (Section 2.4).
+- Several reference clips are stand-ins rather than recordings of the actual fault, which limits how much the audio match can be trusted.
+- The system only knows twelve problems; anything outside them ends with "see a mechanic".
 
 ## Next Steps
 
 - Tune the certainty of each rule and the partial-match threshold with Himal Patel, so that more near matches appear as alternatives.
 - Replace stand-in reference clips with real recordings of each fault, ideally recorded with Himal Patel on cars in his shop.
-- [Team: further next steps toward a final system.]
+- Let the driver answer follow-up questions when only a partial match is found, for example asking about a rough idle when R8 is missing that condition.
+- Save past sessions so a driver or mechanic can compare results over time.
+- Deploy the backend and UI together so the system can be used from a phone in the car.
 
 # Appendix A: Code Listings {-}
 
 [Team: key code listings. Samir: full `inference_engine.py` and `rule.py`. Other owners: their main classes.]
+
+**Session Controller and Explanation Module (Dipak Mehta).** Full source: `backend/app.py`, `backend/carsense/controller/session_controller.py`, `backend/carsense/controller/recording.py` and `backend/carsense/explanation/explanation_builder.py`.
+
+```python
+def convert_to_wav(data: bytes, out_dir: Path, ffmpeg: str = "ffmpeg") -> Path:
+    if not data:
+        raise RecordingError("the recording is empty")
+    exe = find_ffmpeg(ffmpeg)
+    src, dst = out_dir / "upload.bin", out_dir / "recording.wav"
+    src.write_bytes(data)
+    cmd = [exe, "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", str(src),
+           "-vn", "-ac", "1", "-ar", "16000", "-sample_fmt", "s16", "-t", "30", str(dst)]
+    result = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+    if result.returncode != 0 or not dst.exists():
+        raise RecordingError("the file is not a recording ffmpeg can read")
+    ...
+
+def explain(self, d: Diagnosis) -> dict[str, Any]:
+    total = len(d.matched) + len(d.missing)
+    pct = _pct(d.confidence)
+    if d.kind == "fired":
+        summary = (f"{d.problem} ({pct} confidence). All {total} conditions of rule "
+                   f"{d.rule_id} match your answers.")
+    else:
+        summary = (f"{d.problem} is possible ({pct} confidence). Rule {d.rule_id} matches "
+                   f"{len(d.matched)} of {total} conditions.")
+    return {
+        "summary": summary,
+        "because": [f"{t[0].upper()}{t[1:]}." for t in map(self.condition_text, d.matched)],
+        "missing": [f"{t[0].upper()}{t[1:]}." for t in map(self.missing_text, d.missing)],
+        "notes": [self.note_text(n) for n in d.notes],
+        "advice": f"Urgency: {d.urgency}. Safe to drive: {d.safe}. Repair cost: {d.cost}.",
+    }
+```
 
 # Appendix B: Full Test Table {-}
 
