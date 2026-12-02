@@ -23,7 +23,7 @@ report/         Milestone 3 report, figures, screenshots, logs
 ## Requirements
 
 - Python 3.11 or newer
-- ffmpeg (only for preparing the reference clips)
+- ffmpeg (for converting recordings and preparing the reference clips)
 - pandoc (only for building the report)
 - Node.js 18+ (frontend, see `frontend/`)
 
@@ -60,6 +60,16 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
+## Running the server
+
+From `backend/` with the venv active:
+
+```
+python app.py
+```
+
+The API is at `http://localhost:5000/api/...`. See [docs/http-api.md](docs/http-api.md) for the endpoints and the response format.
+
 ## Running the tests
 
 From `backend/` with the venv active:
@@ -80,4 +90,4 @@ This reruns the tests and timing script, saves the logs to `report/logs/`, and w
 
 ## Module contract
 
-See [docs/core-api.md](docs/core-api.md) for fact names, the rule format, and what the inference engine returns.
+See [docs/core-api.md](docs/core-api.md) for fact names, the rule format, and what the inference engine returns, and [docs/http-api.md](docs/http-api.md) for the Flask endpoints the UI calls.
