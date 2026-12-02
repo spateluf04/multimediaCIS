@@ -86,7 +86,7 @@ Edit `report/CarSense_Milestone3_Report.md`, then rebuild the Word file from `ba
 python ../report/build_report.py
 ```
 
-This reruns the tests and timing script, saves the logs to `report/logs/`, and writes `report/CarSense_Milestone3_Report.docx`. Add `--skip-tests` to only rebuild the document. Put figures in `report/figures/` and screenshots in `report/screenshots/`.
+This reruns the tests and timing scripts, saves the logs to `report/logs/`, and writes `report/CarSense_Milestone3_Report.docx`. Add `--skip-tests` to only rebuild the document, and `--pdf` to also export `report/CarSense_Milestone3_Report.pdf` (needs LibreOffice; otherwise save the .docx as PDF from Word). Put figures in `report/figures/` and screenshots in `report/screenshots/`.
 
 ## Module contract
 

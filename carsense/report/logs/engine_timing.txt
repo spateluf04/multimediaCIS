@@ -1,13 +1,13 @@
-CarSense inference engine timing, 2026-11-12 21:09
-Python 3.11.9, Windows 10, AMD64 Family 23 Model 160 Stepping 0, AuthenticAMD
+CarSense inference engine timing, 2026-12-02 01:53
+Python 3.11.18, Linux 6.18.44-fc-v1098, x86_64
 12 rules, 100 runs per scenario (each run builds working memory and calls run())
 
 Scenario                      Avg ms per run
-R1 fires, audio agrees                0.1053
-R5 fires, stop driving                0.1001
-R7 fires, R8 partial                  0.0883
-No match, uncertain                   0.0864
-Empty answers                         0.0686
-Average                               0.0897
+R1 fires, audio agrees                0.0612
+R5 fires, stop driving                0.0507
+R7 fires, R8 partial                  0.0540
+No match, uncertain                   0.0479
+Empty answers                         0.0420
+Average                               0.0512
 
-Knowledge base load and validate: 1.45 ms
+Knowledge base load and validate: 0.50 ms

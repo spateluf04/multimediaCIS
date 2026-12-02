@@ -3,6 +3,7 @@
 Run from the repo root or report/ with the backend venv active:
     python report/build_report.py
     python report/build_report.py --skip-tests   only rebuild the .docx
+    python report/build_report.py --pdf          also export the PDF with LibreOffice
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ BACKEND = HERE.parent / "backend"
 LOGS = HERE / "logs"
 SOURCE = HERE / "CarSense_Milestone3_Report.md"
 OUTPUT = HERE / "CarSense_Milestone3_Report.docx"
+PDF = OUTPUT.with_suffix(".pdf")
 REFERENCE = HERE / "reference.docx"
 
 
@@ -42,9 +44,11 @@ def refresh_logs() -> None:
         result = subprocess.run([sys.executable, *args], cwd=BACKEND, capture_output=True, text=True)
         (LOGS / name).write_text(result.stdout, encoding="utf-8")
         print(f"{name}: {result.stdout.strip().splitlines()[-1]}")
-    subprocess.run([sys.executable, "tests/bench_engine.py"], cwd=BACKEND, check=True,
-                   stdout=subprocess.DEVNULL)
-    print("engine_timing.txt updated")
+    for script, log in (("tests/bench_engine.py", "engine_timing.txt"),
+                        ("tests/bench_app.py", "api_timing.txt")):
+        subprocess.run([sys.executable, script], cwd=BACKEND, check=True,
+                       stdout=subprocess.DEVNULL)
+        print(f"{log} updated")
 
 
 def make_reference() -> None:
@@ -81,13 +85,26 @@ def build_docx() -> None:
     print(f"built {OUTPUT.name}")
 
 
+def export_pdf() -> None:
+    office = shutil.which("soffice") or shutil.which("libreoffice")
+    if not office:
+        sys.exit("LibreOffice (soffice) not found on PATH; open the .docx in Word and "
+                 "use File > Save As > PDF instead")
+    subprocess.run([office, "--headless", "--convert-to", "pdf", "--outdir", str(HERE),
+                    str(OUTPUT)], check=True, capture_output=True)
+    print(f"exported {PDF.name}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--skip-tests", action="store_true")
+    parser.add_argument("--pdf", action="store_true", help="also export the PDF")
     args = parser.parse_args()
     if not args.skip_tests:
         refresh_logs()
     build_docx()
+    if args.pdf:
+        export_pdf()
 
 
 if __name__ == "__main__":
