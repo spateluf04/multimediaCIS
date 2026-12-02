@@ -426,6 +426,38 @@ def explain(self, d: Diagnosis) -> dict[str, Any]:
     }
 ```
 
+**Audio Analyzer and Matcher (Kush Patel).** Full source: `backend/carsense/audio/audio_clip.py`, `backend/carsense/audio/audio_analyzer.py`, and `backend/carsense/audio/audio_matcher.py`.
+
+```python
+def analyze(self, clip: AudioClip) -> AudioFeatures:
+    rate = clip.sample_rate
+    x = clip.samples[: int(self.MAX_SECONDS * rate)]
+    if len(x) < self.FRAME:
+        raise ValueError(f"{clip.id or 'clip'}: too short to analyze "
+                         f"({len(x) / rate:.2f} s)")
+    spectrum, centroids, flatness, frame_db = self._spectral(x, rate)
+    bin_hz = rate / self.FRAME
+    lo = max(1, int(self.MIN_PITCH / bin_hz))
+    hi = min(len(spectrum) - 2, int(self.MAX_PITCH / bin_hz))
+    peak = max(range(lo, hi + 1), key=lambda k: spectrum[k])
+    pitch = min(max(self._interpolate(spectrum, peak) * bin_hz, self.MIN_PITCH), self.MAX_PITCH)
+    loud = [d for d in frame_db if d > SILENCE_DB] or [SILENCE_DB]
+    repetition_rate, periodicity = self._repetition(x, rate)
+    ...
+
+def feature_vector(f: AudioFeatures) -> list[float]:
+    return [
+        math.log2(max(f.dominant_pitch, 20.0)),
+        f.loudness / 10.0,
+        f.loudness_range / 5.0,
+        math.log2(1.0 + f.repetition_rate) * f.periodicity,
+        f.periodicity,
+        math.log2(max(f.spectral_centroid, 20.0)),
+        math.log10(max(f.spectral_flatness, 1e-4)),
+        math.log2(max(f.zero_crossing_rate, 20.0)),
+    ] + [math.log10(max(b, 1e-4)) for b in f.band_energy]
+```
+
 # Appendix B: Full Test Table {-}
 
 [Testing owner: the full list of test cases for every module. The backend list can be copied from `report/logs/test_results.txt`.]
