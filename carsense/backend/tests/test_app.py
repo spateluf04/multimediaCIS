@@ -407,3 +407,10 @@ def test_part_media_turned_into_urls():
     details = controller.part_details("brake_pads")
     assert details["images"] == ["/media/images/brake_pads.jpg"]
     assert details["video"] == "https://example.com/v"
+
+
+def test_every_part_has_description_and_cost_range(client):
+    controller = SessionController.from_folders(KB_DIR, MEDIA, matcher=None)
+    for part in controller.kb.parts():
+        assert part.description, part.id
+        assert part.cost_range and "$" in part.cost_range, part.id

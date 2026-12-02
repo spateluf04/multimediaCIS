@@ -1,14 +1,14 @@
 [
-  {"id": "brake_pads", "name": "Brake pads", "cost_level": "Low"},
-  {"id": "brake_rotors", "name": "Brake rotors", "cost_level": "Medium"},
-  {"id": "drive_belt", "name": "Drive belt", "cost_level": "Low"},
-  {"id": "cv_joint", "name": "CV joint", "cost_level": "Medium"},
-  {"id": "connecting_rod_bearing", "name": "Connecting rod bearing", "cost_level": "High"},
-  {"id": "valve_lifter", "name": "Valve lifter", "cost_level": "Low to Medium"},
-  {"id": "cooling_system", "name": "Cooling system", "cost_level": "Medium"},
-  {"id": "vacuum_hose", "name": "Vacuum hose", "cost_level": "Low"},
-  {"id": "battery", "name": "Battery and terminals", "cost_level": "Low"},
-  {"id": "wheel_bearing", "name": "Wheel bearing", "cost_level": "Medium"},
-  {"id": "suspension", "name": "Suspension parts", "cost_level": "Medium"},
-  {"id": "power_steering", "name": "Power steering pump and fluid", "cost_level": "Low to Medium"}
+  {"id": "brake_pads", "name": "Brake pads", "cost_level": "Low", "description": "Friction pads that press against the brake rotors to slow the car. Most have a small metal tab that squeals against the rotor when the pads are nearly worn out.", "cost_range": "$150-$300 per axle", "images": [], "video": null},
+  {"id": "brake_rotors", "name": "Brake rotors", "cost_level": "Medium", "description": "The metal discs the brake pads squeeze. Pads worn down to their metal backing grind against the rotors and score them, so the rotors usually need replacing along with the pads.", "cost_range": "$300-$700 per axle, pads and rotors", "images": [], "video": null},
+  {"id": "drive_belt", "name": "Drive belt", "cost_level": "Low", "description": "The serpentine belt that drives the alternator, water pump and power steering pump. A loose, glazed or cracked belt slips and squeals, most often on cold starts or when accelerating.", "cost_range": "$100-$250", "images": [], "video": null},
+  {"id": "cv_joint", "name": "CV joint", "cost_level": "Medium", "description": "Constant-velocity joints let the front axles keep turning the wheels while they steer and move over bumps. When the rubber boot tears, grease leaks out and the joint clicks during sharp turns.", "cost_range": "$250-$800 per axle", "images": [], "video": null},
+  {"id": "connecting_rod_bearing", "name": "Connecting rod bearing", "cost_level": "High", "description": "Bearings between the connecting rods and the crankshaft, inside the bottom of the engine. When they wear, usually from low oil or low oil pressure, the rod knocks with every turn and can break.", "cost_range": "$2,500-$5,000 or more, often an engine rebuild or replacement", "images": [], "video": null},
+  {"id": "valve_lifter", "name": "Valve lifter", "cost_level": "Low to Medium", "description": "Lifters sit between the camshaft and the valves at the top of the engine. Low or old oil lets them tick at idle; an oil change often fixes it, otherwise the lifters are replaced.", "cost_range": "$75-$150 for an oil change, $1,000-$2,500 to replace lifters", "images": [], "video": null},
+  {"id": "cooling_system", "name": "Cooling system", "cost_level": "Medium", "description": "The radiator, hoses, water pump and thermostat that carry coolant through the engine. A leak hisses on hot parts, smells sweet and can make the engine overheat.", "cost_range": "$150-$1,000, from a hose to a radiator or water pump", "images": [], "video": null},
+  {"id": "vacuum_hose", "name": "Vacuum hose", "cost_level": "Low", "description": "Rubber hoses that carry engine vacuum to the brakes and other systems. A cracked or loose hose lets in extra air, causing a hiss under the hood and a rough idle.", "cost_range": "$50-$200", "images": [], "video": null},
+  {"id": "battery", "name": "Battery and terminals", "cost_level": "Low", "description": "The 12-volt battery and the cable terminals that connect it. A weak battery or a loose or corroded terminal makes the starter click without turning the engine over.", "cost_range": "$20-$50 to clean terminals, $150-$300 for a new battery", "images": [], "video": null},
+  {"id": "wheel_bearing", "name": "Wheel bearing", "cost_level": "Medium", "description": "Sealed bearings that let each wheel spin freely. A worn bearing hums or growls louder as speed rises and can eventually seize or let the wheel wobble.", "cost_range": "$300-$700 per wheel", "images": [], "video": null},
+  {"id": "suspension", "name": "Suspension parts", "cost_level": "Medium", "description": "Ball joints, sway bar links, bushings, shocks and struts that connect the wheels to the car. Worn parts clunk over bumps and make the car handle loosely.", "cost_range": "$150-$1,000 depending on the part", "images": [], "video": null},
+  {"id": "power_steering", "name": "Power steering pump and fluid", "cost_level": "Low to Medium", "description": "The pump and fluid that make the steering wheel easy to turn. Low fluid or a failing pump whines when you turn the wheel, even when parked.", "cost_range": "$10-$20 to top up fluid, $400-$800 for a new pump", "images": [], "video": null}
 ]
