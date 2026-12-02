@@ -65,7 +65,13 @@ Table: Table 2. Languages, libraries and tools.
 
 ## User Interface
 
-[UI owner: the screens and how the user moves through them, how reference clips are played, how recording and upload work. Figure 4 goes here; Figure 5 can go here or in Section 2.3.]
+*Author: Sheehan Rahman*
+
+The user interface is a single-page TypeScript web app built with Vite (`frontend/src/`). This page asks the user questions about the noise they are hearing from their vehicle, with descriptions and example audio clips to reference. They then select other identifying information, like when the sound occurs and where it seems to come from. Figure 4 shows these four guided questions from `kb/questions.json` with radio buttons or checkboxes for selection, as well as the three play buttons for listening to the example audio. These are played through one shared audio element, so starting a clip stops the previous one.
+
+An optional fifth step is recording a 5-30 second audio clip through the browser or uploading an audio file. The recording is played back and sent to `/api/match`, and the closest reference sound and its similarity are shown before diagnosing. A recording supports the user's answers without overriding them. If audio matching is not available on the server, this step is replaced by a short message and diagnosis continues with the user's answers. 
+
+Diagnosis requires at least the first question to be answered: a sound must be chosen before clicking Diagnose. After selecting symptoms and clicking Diagnose, the results screen (Figure 5) is shown. In case of a critical diagnosis, this screen prioritizes safety by showing a clear warning above the results suggesting the user stops driving their car. There is also a similar warning message for other scenarios like when CarSense is unable to give a confident diagnosis. Below the warning messages, if one is required, are the results in detail. This shows the likely cause, confidence level, and urgency of the issue. Then, this is followed by cards showing key information: safety to continue driving, repair cost, and part to repair. Below this is a summary of the part and what happens when it is worn down or damaged. At the bottom of the component comes the system's reasoning for its diagnosis and score. After reading results, the user can change answers, with previous choices kept, or start over.
 
 ![](screenshots/fig4_questions.png)
 
@@ -255,7 +261,8 @@ In the first run the recording raises R1 from 0.70 to 0.90 through M2. In the se
 - There are only three reference clips for each sound, so a recording made in a noisy place or on a different phone may not be close to any of them. The similarity score shows how close the closest clip is, not how likely the answer is to be right.
 - The controller keeps no session state between requests: each diagnosis is computed from scratch, which is fast (Table 5) but means there is no history of earlier attempts.
 - A recording is limited to 30 seconds and 10 MB and needs ffmpeg on the server. Without the audio matcher or ffmpeg the API still diagnoses from answers but refuses recordings with HTTP 503.
-- [Sheehan: limitations of the interface.]
+- The interface depends on the backend being running and has no offline mode; if the server cannot be reached it shows an error with a retry button.
+- The results screen could give more information about the part, including pictures and videos or references to external articles.
 
 # Testing and Evaluation
 
@@ -277,7 +284,7 @@ Table: Table 3. Test cases.
 | `test_audio_analyzer.py`, `test_audio_matcher.py` | Features of synthetic tones, noise and clicks; all 27 clips; matching, ranking, leave-one-out above chance; a recording through the API | 70 | Pass |
 | `test_explanation.py` | Wording of every condition type and answer, meta-rule notes, warnings, summaries, every rule's explanation | 34 | Pass |
 | `test_app.py` | All endpoints, the two API examples, part and explanation in each result, 22 kinds of bad input, recording conversion, upload limits, missing matcher or ffmpeg, part details | 62 | Pass |
-| [Sheehan] | [UI tests or manual checklist] | [n] | [result] |
+| Manual UI checklist | All questions load, single and multi selections work, example clips play, Diagnose button blocked without an answer to Q1, recording and upload work, critical warnings shown above results, results render with likely causes and confidence scores, Change answers button keeps selections, Start over button removes selections | 9 | Pass |
 
 ## Inference Output
 
@@ -350,7 +357,9 @@ Table: Table 4. Audio matching accuracy (leave-one-out).
 
 Bad input is rejected at the controller before it reaches the engine. Unknown questions or options, a list where one answer is expected, a similarity outside 0 to 1, and malformed JSON all return HTTP 400 with every problem listed in one response, so the UI can show them together. Missing and blank answers are allowed: with no answers at all the engine returns no diagnosis, M3 marks the result uncertain and the driver is told to see a mechanic. Diagnosis never depends on a recording. A file that is not audio, an empty file or one shorter than half a second returns 400 with a plain message; a file over 10 MB returns 413; a long recording is cut to 30 seconds. A recording that disagrees with the driver's chosen sound only adds a note, and an audio match with no answers produces no diagnosis, so a noisy recording cannot cause a wrong result on its own. All of these cases are in `test_app.py`.
 
-[Sheehan: feedback from the user trials. Samir: Himal Patel's review of the reference clips.]
+User trials were conducted with each run testing a different scenario pointing to a different diagnosis, with varying urgencies and confidence levels. These trials showed that the app's flow works as intended, and has an intuitive UI/UX to make it simple for user's to navigate and receive a diagnosis given their car's symptoms.
+
+[Samir: Himal Patel's review of the reference clips.]
 
 # Results
 
@@ -363,7 +372,7 @@ Table: Table 6. Summary of test results.
 | Backend core (reasoning and knowledge base) | 188 | 188 | 0.1 ms per diagnosis |
 | Session Controller and Explanation Module | 96 | 96 | 0.35 ms per request |
 | Audio Analyzer and Matcher | 70 tests; 27 clips left out in turn | 70 tests; 9 of 27 clips | 33% leave-one-out accuracy (chance 11%) |
-| [Sheehan: UI trials] | | | |
+| User interface | 9-item manual test checklist | 9 | |
 
 # Discussion and Improvements
 
