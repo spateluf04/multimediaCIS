@@ -58,8 +58,8 @@ Table: Table 2. Languages, libraries and tools.
 | Reasoning core, knowledge base loader, Explanation Module | Python, standard library only | 3.11 | Facts, rules, inference, validation, explanation text |
 | Backend tests | pytest | 8.3.3 | Unit, API and integration tests |
 | Session Controller | Flask (with Werkzeug) | 3.1.3 | HTTP API between the UI and the backend, serving media files |
-| Audio Analyzer and Matcher | [Kush: language and libraries] | [version] | Pitch, loudness and repetition rate |
-| User Interface | TypeScript with Vite | [Sheehan: version] | Question, recording and results screens |
+| Audio Analyzer and Matcher | Python, standard library only (`wave`, `cmath`) | 3.11 | Pitch, loudness, repetition rate and spectral features; nearest-clip matching |
+| User Interface | TypeScript with Vite, no UI framework | 5.9, 6.4 | Question, recording and results screens; `MediaRecorder` for recording |
 | Reference clips and user recordings | ffmpeg | 6.1 or newer | Trimming clips and converting recordings to 16 kHz mono WAV |
 | Report | pandoc, LibreOffice | 3.x, 24.x | Building this document from Markdown, exporting the PDF |
 
@@ -67,7 +67,7 @@ Table: Table 2. Languages, libraries and tools.
 
 [UI owner: the screens and how the user moves through them, how reference clips are played, how recording and upload work. Figure 4 goes here; Figure 5 can go here or in Section 2.3.]
 
-[UI owner: Figure 4, question screen. Save as `screenshots/fig4_questions.png`.]
+![](screenshots/fig4_questions.png)
 
 *Figure 4. Question screen.*
 
@@ -214,7 +214,7 @@ Table: Table 7. Example runs.
 
 In the first run the recording raises R1 from 0.70 to 0.90 through M2. In the second, M1 puts Stop driving first because R5 is Critical. In the third, nothing fires, so M3 flags the result as uncertain and the driver is told to see a mechanic. Changing the third run's symptoms to "running hot" makes R7, a coolant leak, fire at 0.70, with R8 kept as a partial alternative.
 
-[UI owner: Figure 5, results screen. Save as `screenshots/fig5_results.png`.]
+![](screenshots/fig5_results.png)
 
 *Figure 5. Results screen.*
 
@@ -232,7 +232,7 @@ In the first run the recording raises R1 from 0.70 to 0.90 through M2. In the se
 
 ## Test Cases
 
-Each module is tested on its own with pytest, and the Session Controller tests then run the real knowledge base, engine and Explanation Module together through Flask's test client, so the API is tested end to end without a browser. The backend has 283 tests, all passing on Python 3.11 (Table 3). The reasoning core accounts for 188 of them. `test_engine.py` has one case per rule that checks the problem, urgency, safe-to-drive advice and cost, plus cases for each meta-rule, partial matches, ties, empty input and unknown answer values. It also compares the two sample responses in the team's API contract field by field, so the controller and UI are built against output the engine really produces.
+Each module is tested on its own with pytest, and the Session Controller tests then run the real knowledge base, engine and Explanation Module together through Flask's test client, so the API is tested end to end without a browser. The backend has 354 tests, all passing on Python 3.11 (Table 3). The reasoning core accounts for 188 of them. `test_engine.py` has one case per rule that checks the problem, urgency, safe-to-drive advice and cost, plus cases for each meta-rule, partial matches, ties, empty input and unknown answer values. It also compares the two sample responses in the team's API contract field by field, so the controller and UI are built against output the engine really produces.
 
 Table: Table 3. Test cases.
 
@@ -245,9 +245,9 @@ Table: Table 3. Test cases.
 | `test_knowledge_base.py` | Real `kb/` files, every rule can fire, 18 kinds of bad data | 36 | Pass |
 | `test_engine.py` | All 12 rules, M1 to M3, partials, ties, edge cases | 38 | Pass |
 | `test_clips.py` | 27 reference clips: count, format, credits, license | 30 | Pass |
-| [Kush: `test_audio_analyzer.py`, `test_audio_matcher.py`] | [Audio Analyzer and Matcher] | [n] | [result] |
+| `test_audio_analyzer.py`, `test_audio_matcher.py` | Features of synthetic tones, noise and clicks; all 27 clips; matching, ranking, leave-one-out above chance; a recording through the API | 70 | Pass |
 | `test_explanation.py` | Wording of every condition type and answer, meta-rule notes, warnings, summaries, every rule's explanation | 34 | Pass |
-| `test_app.py` | All endpoints, the two API examples, part and explanation in each result, 22 kinds of bad input, recording conversion, upload limits, missing matcher or ffmpeg | 61 | Pass |
+| `test_app.py` | All endpoints, the two API examples, part and explanation in each result, 22 kinds of bad input, recording conversion, upload limits, missing matcher or ffmpeg, part details | 62 | Pass |
 | [Sheehan] | [UI tests or manual checklist] | [n] | [result] |
 
 ## Inference Output
@@ -289,8 +289,8 @@ Table: Table 5. Performance timings.
 | `InferenceEngine.run`, fired plus partial | 0.09 ms | R7 fired, R8 partial |
 | `InferenceEngine.run`, no match | 0.09 ms | Uncertain, see a mechanic |
 | Knowledge base load and validate | 1.3 ms | Once at startup |
-| [Audio owner: feature extraction for one recording] | [ms] | |
-| [Audio owner: matching against 27 clips] | [ms] | |
+| Audio feature extraction, one 4-5 s clip | 160 ms | Pure Python FFT; recordings are analyzed on their first 10 s |
+| Matching features against 26 clips | 0.05 ms | From the leave-one-out run |
 | `POST /api/diagnose`, answers to full response | 0.35 ms | Average of 4 scenarios, Flask test client |
 | `POST /api/diagnose` with a 4 s recording | 56 ms | Upload and ffmpeg conversion; matcher time not included |
 
@@ -302,7 +302,16 @@ Table: Table 4. Audio matching accuracy (leave-one-out).
 
 | Sound type | Correct | Total | Accuracy |
 |---|---|---|---|
-| [Audio owner] | | 3 | |
+| Squealing | 2 | 3 | 67% |
+| Grinding | 0 | 3 | 0% |
+| Clicking | 2 | 3 | 67% |
+| Knocking | 0 | 3 | 0% |
+| Ticking | 0 | 3 | 0% |
+| Hissing | 3 | 3 | 100% |
+| Humming | 2 | 3 | 67% |
+| Clunking | 0 | 3 | 0% |
+| Whining | 0 | 3 | 0% |
+| **All** | **9** | **27** | **33%** (chance 11%; correct sound in the top 3: 48%) |
 
 ## Robustness and User Interaction
 
@@ -312,15 +321,15 @@ Bad input is rejected at the controller before it reaches the engine. Unknown qu
 
 # Results
 
-All 283 backend tests pass (Table 6). Each of the twelve rules fires on its own scenario, each meta-rule behaves as designed, and the API returns the documented format with part details and an explanation for every result. A full diagnosis takes about 0.35 ms through the API, and a 4-second recording adds about 56 ms for upload and conversion, so the system responds instantly from the driver's point of view.
+All 354 backend tests pass (Table 6). Each of the twelve rules fires on its own scenario, each meta-rule behaves as designed, and the API returns the documented format with part details and an explanation for every result. A full diagnosis takes about 0.35 ms through the API, and a 4-second recording adds about 56 ms for upload and conversion plus about 160 ms to analyze it, so the system responds instantly from the driver's point of view.
 
 Table: Table 6. Summary of test results.
 
 | Area | Tests or trials | Passed | Key number |
 |---|---|---|---|
 | Backend core (reasoning and knowledge base) | 188 | 188 | 0.1 ms per diagnosis |
-| Session Controller and Explanation Module | 95 | 95 | 0.35 ms per request |
-| [Kush: Audio] | | | [accuracy] |
+| Session Controller and Explanation Module | 96 | 96 | 0.35 ms per request |
+| Audio Analyzer and Matcher | 70 tests; 27 clips left out in turn | 70 tests; 9 of 27 clips | 33% leave-one-out accuracy (chance 11%) |
 | [Sheehan: UI trials] | | | |
 
 # Discussion and Improvements

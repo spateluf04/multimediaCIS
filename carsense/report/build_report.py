@@ -45,7 +45,8 @@ def refresh_logs() -> None:
         (LOGS / name).write_text(result.stdout, encoding="utf-8")
         print(f"{name}: {result.stdout.strip().splitlines()[-1]}")
     for script, log in (("tests/bench_engine.py", "engine_timing.txt"),
-                        ("tests/bench_app.py", "api_timing.txt")):
+                        ("tests/bench_app.py", "api_timing.txt"),
+                        ("tests/eval_audio.py", "audio_eval.txt")):
         subprocess.run([sys.executable, script], cwd=BACKEND, check=True,
                        stdout=subprocess.DEVNULL)
         print(f"{log} updated")

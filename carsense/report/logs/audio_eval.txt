@@ -1,4 +1,4 @@
-CarSense audio matcher, leave-one-out evaluation, 2026-12-02 04:26
+CarSense audio matcher, leave-one-out evaluation, 2026-12-02 04:32
 Python 3.11.18, Linux 6.18.44-fc-v1098
 27 reference clips, 9 sound types; each clip matched against the other 26
 
@@ -58,5 +58,5 @@ whining_1    whining    ticking    ticking_2     0.563  x
 whining_2    whining    knocking   knocking_3    0.383  x
 whining_3    whining    clunking   clunking_3    0.483  x
 
-Feature extraction: 148.9 ms per 4-5 s clip on average
-Matching against 26 clips: 0.05 ms on average
+Feature extraction: 154.2 ms per 4-5 s clip on average
+Matching against 26 clips: 0.11 ms on average
