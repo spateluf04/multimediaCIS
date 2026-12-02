@@ -1,0 +1,62 @@
+CarSense audio matcher, leave-one-out evaluation, 2026-12-02 04:26
+Python 3.11.18, Linux 6.18.44-fc-v1098
+27 reference clips, 9 sound types; each clip matched against the other 26
+
+Overall accuracy: 9/27 = 33%  (chance = 11%)
+Correct sound in top 3: 13/27 = 48%
+
+Sound type   Correct  Total  Accuracy
+squealing          2      3       67%
+grinding           0      3        0%
+clicking           2      3       67%
+knocking           0      3        0%
+ticking            0      3        0%
+hissing            3      3      100%
+humming            2      3       67%
+clunking           0      3        0%
+whining            0      3        0%
+
+Confusion matrix (rows = true sound, columns = matched sound)
+
+              squea  grind  click  knock  ticki  hissi  hummi  clunk  whini
+squealing         2      0      0      0      0      0      0      1      0
+grinding          0      0      1      0      0      1      0      0      1
+clicking          0      1      2      0      0      0      0      0      0
+knocking          0      0      0      0      0      0      0      0      3
+ticking           0      0      0      1      0      0      0      1      1
+hissing           0      0      0      0      0      3      0      0      0
+humming           0      0      0      0      0      0      2      1      0
+clunking          0      0      0      0      0      0      1      0      2
+whining           0      0      0      1      1      0      0      1      0
+
+Clip         True       Matched    Nearest clip  Similarity
+squealing_1  squealing  clunking   clunking_2    0.469  x
+squealing_2  squealing  squealing  squealing_3   0.149
+squealing_3  squealing  squealing  squealing_2   0.160
+grinding_1   grinding   whining    whining_2     0.115  x
+grinding_2   grinding   clicking   clicking_3    0.244  x
+grinding_3   grinding   hissing    hissing_3     0.161  x
+clicking_1   clicking   clicking   clicking_3    0.167
+clicking_2   clicking   clicking   clicking_3    0.135
+clicking_3   clicking   grinding   grinding_2    0.228  x
+knocking_1   knocking   whining    whining_3     0.395  x
+knocking_2   knocking   whining    whining_2     0.294  x
+knocking_3   knocking   whining    whining_2     0.395  x
+ticking_1    ticking    knocking   knocking_2    0.218  x
+ticking_2    ticking    whining    whining_1     0.564  x
+ticking_3    ticking    clunking   clunking_1    0.338  x
+hissing_1    hissing    hissing    hissing_3     0.089
+hissing_2    hissing    hissing    hissing_3     0.437
+hissing_3    hissing    hissing    hissing_2     0.438
+humming_1    humming    humming    humming_2     0.474
+humming_2    humming    humming    humming_1     0.448
+humming_3    humming    clunking   clunking_2    0.552  x
+clunking_1   clunking   whining    whining_1     0.480  x
+clunking_2   clunking   humming    humming_3     0.551  x
+clunking_3   clunking   whining    whining_3     0.441  x
+whining_1    whining    ticking    ticking_2     0.563  x
+whining_2    whining    knocking   knocking_3    0.383  x
+whining_3    whining    clunking   clunking_3    0.483  x
+
+Feature extraction: 148.9 ms per 4-5 s clip on average
+Matching against 26 clips: 0.05 ms on average
