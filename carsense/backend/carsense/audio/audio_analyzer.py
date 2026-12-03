@@ -7,24 +7,21 @@ from dataclasses import asdict, dataclass
 from carsense.audio.audio_clip import AudioClip
 
 SILENCE_DB = -60.0
-# Octave bands in Hz: 31-125, 125-250, 250-500, 500-1k, 1-2k, 2-4k, 4-8k
 BANDS = ((31, 125), (125, 250), (250, 500), (500, 1000), (1000, 2000), (2000, 4000),
          (4000, 8000))
 
 
 @dataclass(frozen=True)
 class AudioFeatures:
-    """What the matcher compares. All values are plain floats."""
-
-    dominant_pitch: float      # Hz, strongest frequency in the long-term spectrum
-    loudness: float            # dBFS, average frame loudness
-    loudness_range: float      # dB, spread between loud and quiet frames
-    repetition_rate: float     # Hz, how often the sound repeats (knocks, ticks, clicks)
-    periodicity: float         # 0-1, how regular that repetition is
-    spectral_centroid: float   # Hz, the "brightness" of the sound
-    spectral_flatness: float   # 0-1, near 1 for hiss-like noise, near 0 for tones
-    zero_crossing_rate: float  # crossings per second
-    band_energy: tuple[float, ...] = ()  # share of energy in each octave band, 0-1
+    dominant_pitch: float
+    loudness: float
+    loudness_range: float
+    repetition_rate: float
+    periodicity: float
+    spectral_centroid: float
+    spectral_flatness: float
+    zero_crossing_rate: float
+    band_energy: tuple[float, ...] = ()
 
     def to_dict(self) -> dict[str, float]:
         d = {k: round(v, 4) for k, v in asdict(self).items() if k != "band_energy"}
@@ -33,7 +30,6 @@ class AudioFeatures:
 
 
 def _fft(x: list[complex]) -> list[complex]:
-    """Iterative radix-2 FFT; len(x) must be a power of two."""
     n = len(x)
     a = list(x)
     j = 0
@@ -74,19 +70,16 @@ def _percentile(values: list[float], q: float) -> float:
 
 
 class AudioAnalyzer:
-    """Extracts dominant pitch, loudness and repetition rate (plus a few spectral
-    shape features) from an AudioClip, using only the standard library."""
-
-    FRAME = 1024          # 64 ms at 16 kHz
+    FRAME = 1024
     HOP = 512
-    ENV_HOP = 160         # 10 ms envelope steps for the repetition rate
+    ENV_HOP = 160
     MIN_PITCH = 40.0
     MAX_PITCH = 5000.0
-    MIN_RATE = 0.5        # repetitions per second
+    MIN_RATE = 0.5
     MAX_RATE = 20.0
     MAX_SECONDS = 10.0
-    ONSET_DB = 1.0        # smallest loudness rise counted as an onset
-    PEAK_SHARE = 0.8    # longer recordings are analyzed on their first 10 s
+    ONSET_DB = 1.0
+    PEAK_SHARE = 0.8
 
     def __init__(self) -> None:
         self._window = [0.5 - 0.5 * math.cos(2 * math.pi * i / (self.FRAME - 1))
@@ -152,26 +145,21 @@ class AudioAnalyzer:
 
     @staticmethod
     def _interpolate(spectrum: list[float], k: int) -> float:
-        """Parabolic interpolation of a spectral peak, in bins."""
         a, b, c = (math.log(spectrum[i] + 1e-12) for i in (k - 1, k, k + 1))
         denom = a - 2 * b + c
         return k + (0.5 * (a - c) / denom if denom else 0.0)
 
     def _repetition(self, x: list[float], rate: int) -> tuple[float, float]:
-        """Dominant repetition rate from the autocorrelation of the onset envelope."""
         hop = self.ENV_HOP
         env = []
         for start in range(0, len(x) - 2 * hop + 1, hop):
             seg = x[start:start + 2 * hop]
             env.append(_db(sum(v * v for v in seg) / len(seg)))
-        # Rises of less than ONSET_DB are ripple, not a new knock or tick.
         if not env:
             return 0.0, 0.0
         floor = max(env) - 60.0
         env = [max(v, floor) for v in env]
         raw = [max(0.0, b - a - self.ONSET_DB) for a, b in zip(env, env[1:])]
-        # Light smoothing so a period that falls between two envelope steps
-        # still lines up with itself.
         onset = [(raw[max(i - 1, 0)] + 2 * raw[i] + raw[min(i + 1, len(raw) - 1)]) / 4
                  for i in range(len(raw))]
         if len(onset) < 4 or max(onset) <= 0.0:
@@ -193,7 +181,5 @@ class AudioAnalyzer:
         if not peaks:
             return 0.0, 0.0
         best = max(r[lag] for lag in peaks)
-        # A sound that repeats every T also lines up at 2T, 3T...; take the
-        # shortest lag that is nearly as strong as the best one.
         lag = next(lag for lag in peaks if r[lag] >= self.PEAK_SHARE * best)
         return env_rate / lag, min(r[lag], 1.0)

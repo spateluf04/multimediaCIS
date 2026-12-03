@@ -12,12 +12,6 @@ SEE_MECHANIC = "SEE_MECHANIC"
 
 
 class InferenceEngine:
-    """Single-pass forward matching of rules against working memory.
-
-    Every rule is checked against the facts once, the meta-rules adjust and
-    rank the results, and conclusions never feed back into other rules.
-    """
-
     BASE_CERTAINTY = 0.70
     AUDIO_BOOST = 0.25
     CONFIDENCE_CAP = 0.95

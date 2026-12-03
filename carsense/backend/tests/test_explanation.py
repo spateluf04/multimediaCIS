@@ -34,8 +34,6 @@ def make(kind="fired", matched=None, missing=None, notes=None, confidence=0.7):
     return d
 
 
-# Condition phrasing
-
 @pytest.mark.parametrize("cond, text", [
     ({"fact": "sound", "is": "squealing"}, "the noise is squealing"),
     ({"fact": "timing", "is": "braking"}, "you hear it when you brake"),
@@ -87,8 +85,6 @@ def test_unknown_fact_still_reads(builder):
     assert builder.missing_text({"fact": "road_type", "is": "gravel"}) == "road type is not gravel"
 
 
-# Meta-rule notes
-
 def test_m2_agree_note(builder):
     text = builder.note_text("M2: audio match (squealing, 0.80) agrees, confidence +0.20")
     assert text == ("Your recording sounds most like squealing (80% similar), which supports "
@@ -106,8 +102,6 @@ def test_m2_disagree_note(builder):
 def test_unknown_note_passed_through(builder):
     assert builder.note_text("M9: something new") == "M9: something new"
 
-
-# Whole diagnoses
 
 def test_explain_fired(builder):
     d = make(matched=[{"fact": "sound", "is": "squealing"}, {"fact": "timing", "is": "braking"},
@@ -172,8 +166,6 @@ def test_engine_trace_audio_boost(builder, engine):
     assert e["notes"] == ["Your recording sounds most like squealing (80% similar), which "
                           "supports this, so confidence went up by 20%."]
 
-
-# Warnings and summary
 
 def test_warnings_in_order(builder):
     out = builder.warnings(["STOP_DRIVING", "SEE_MECHANIC"])

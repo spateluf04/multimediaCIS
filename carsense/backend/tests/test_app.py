@@ -20,8 +20,6 @@ BRAKES = {"sound": "squealing", "timing": ["braking"], "location": "wheels"}
 
 
 class FakeMatcher:
-    """Stands in for the audio matcher and records what it was given."""
-
     def __init__(self, result=None):
         self.result = result or {"sound": "squealing", "similarity": 0.8}
         self.seen = []
@@ -68,8 +66,6 @@ def upload(client, path, data=None, answers=None, url="/api/diagnose", name="noi
         form["answers"] = json.dumps(answers)
     return client.post(url, data=form, content_type="multipart/form-data")
 
-
-# GET /api/questions and /api/clips
 
 def test_questions_match_kb(client):
     r = client.get("/api/questions")
@@ -125,8 +121,6 @@ def test_health(client, audio_client):
     if shutil.which("ffmpeg"):
         assert audio_client.get("/api/health").get_json()["audio_matching"] is True
 
-
-# POST /api/diagnose with answers
 
 def test_core_api_example_1(client):
     r = diagnose(client, BRAKES, {"sound": "squealing", "similarity": 0.8})
@@ -233,8 +227,6 @@ def test_answers_echoed(client):
     assert diagnose(client, BRAKES).get_json()["answers"] == BRAKES
 
 
-# Bad input
-
 @pytest.mark.parametrize("answers, error", [
     ({"colour": "red"}, "unknown question: colour"),
     ({"sound": "beeping"}, "sound: unknown option beeping"),
@@ -278,8 +270,6 @@ def test_body_not_a_json_object(client, payload):
 def test_bad_audio(client, audio):
     assert diagnose(client, BRAKES, audio).status_code == 400
 
-
-# Recordings
 
 def test_recording_without_matcher_is_503(client):
     r = upload(client, CLIP, answers=BRAKES)
@@ -384,8 +374,6 @@ def test_matcher_bad_output_is_500(tmp_path):
     client = make_client(FakeMatcher({"sound": "meowing", "similarity": 2}))
     assert upload(client, CLIP, url="/api/match").status_code == 500
 
-
-# Helpers
 
 @pytest.mark.parametrize("path, url", [
     ("images/brake_pads.jpg", "/media/images/brake_pads.jpg"),

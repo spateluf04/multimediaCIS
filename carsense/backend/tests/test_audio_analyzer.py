@@ -19,8 +19,6 @@ def analyze(analyzer, samples, rate=RATE):
     return analyzer.analyze(AudioClip(samples, rate))
 
 
-# AudioClip
-
 def test_load_reference_clip():
     clip = AudioClip.load(CLIPS / "squealing_1.wav", sound_type="squealing")
     assert clip.id == "squealing_1"
@@ -57,8 +55,6 @@ def test_bad_sample_rate():
         AudioClip([0.0], 0)
 
 
-# AudioAnalyzer
-
 @pytest.mark.parametrize("freq", [110, 440, 1000, 3000])
 def test_dominant_pitch_of_sine(analyzer, freq):
     assert analyze(analyzer, sine(freq)).dominant_pitch == pytest.approx(freq, rel=0.02)
@@ -70,7 +66,6 @@ def test_dominant_pitch_picks_strongest(analyzer):
 
 
 def test_loudness_of_sine(analyzer):
-    # A sine with amplitude A has RMS A / sqrt(2).
     f = analyze(analyzer, sine(440, amp=0.5))
     assert f.loudness == pytest.approx(20 * math.log10(0.5 / math.sqrt(2)), abs=0.3)
 
@@ -115,7 +110,7 @@ def test_band_energy(analyzer):
     f = analyze(analyzer, sine(700))
     assert len(f.band_energy) == len(BANDS)
     assert sum(f.band_energy) == pytest.approx(1.0)
-    assert max(range(len(BANDS)), key=lambda i: f.band_energy[i]) == 3  # 500-1000 Hz
+    assert max(range(len(BANDS)), key=lambda i: f.band_energy[i]) == 3
 
 
 def test_silence(analyzer):

@@ -6,8 +6,6 @@ from typing import Any
 
 @dataclass
 class Part:
-    """A car part a diagnosis can point to, with its media."""
-
     id: str
     name: str
     cost_level: str

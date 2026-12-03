@@ -1,5 +1,3 @@
-// One shared <audio> element so only one reference clip plays at a time.
-
 const audio = new Audio();
 let current: HTMLButtonElement | null = null;
 

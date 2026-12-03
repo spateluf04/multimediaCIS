@@ -13,11 +13,11 @@ FFMPEG_TIMEOUT = 30
 
 
 class RecordingError(ValueError):
-    """The upload could not be turned into a usable recording."""
+    pass
 
 
 class FFmpegMissing(RuntimeError):
-    """ffmpeg is not installed, so recordings cannot be converted."""
+    pass
 
 
 def find_ffmpeg(name: str = "ffmpeg") -> str:
@@ -28,11 +28,6 @@ def find_ffmpeg(name: str = "ffmpeg") -> str:
 
 
 def convert_to_wav(data: bytes, out_dir: Path, ffmpeg: str = "ffmpeg") -> Path:
-    """Convert any audio ffmpeg can read to 16 kHz mono 16-bit WAV.
-
-    Browsers record WebM/Opus or MP4/AAC, and uploads can be MP3, M4A or WAV, so
-    everything goes through ffmpeg. Only the first MAX_SECONDS are kept.
-    """
     if not data:
         raise RecordingError("the recording is empty")
     exe = find_ffmpeg(ffmpeg)
@@ -56,8 +51,6 @@ def convert_to_wav(data: bytes, out_dir: Path, ffmpeg: str = "ffmpeg") -> Path:
 
 
 class RecordingConverter:
-    """Owns a temp folder per upload and hands the WAV to a callback."""
-
     def __init__(self, ffmpeg: str = "ffmpeg") -> None:
         self.ffmpeg = ffmpeg
 

@@ -36,8 +36,6 @@ def condition_holds(cond: dict[str, Any], wm: WorkingMemory) -> bool:
 
 @dataclass
 class Rule:
-    """One diagnostic rule loaded from rules.json."""
-
     id: str
     sound_type: str
     certainty: float

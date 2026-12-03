@@ -26,8 +26,6 @@ def _duplicates(ids: list[str]) -> list[str]:
 
 
 class KnowledgeBase:
-    """Rules, parts and questions loaded from the kb/ folder."""
-
     def __init__(
         self,
         rules: list[Rule],
@@ -80,7 +78,6 @@ class KnowledgeBase:
         return set()
 
     def validate(self) -> None:
-        """Raise ValueError if the files disagree with each other."""
         errors: list[str] = []
 
         q_ids = [q.get("id") for q in self._questions]

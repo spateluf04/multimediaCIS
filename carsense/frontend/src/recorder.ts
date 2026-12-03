@@ -1,5 +1,3 @@
-// Records the noise with the microphone using MediaRecorder.
-
 export const MAX_SECONDS = 30;
 
 export function canRecord(): boolean {

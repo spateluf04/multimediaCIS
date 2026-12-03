@@ -6,8 +6,6 @@ from typing import Any
 from carsense.knowledge.knowledge_base import KnowledgeBase
 from carsense.reasoning.diagnosis import Diagnosis
 
-# How each answer reads inside a sentence. Values not listed here fall back to
-# the option label from questions.json, so new options still get some text.
 PHRASES: dict[str, dict[str, str]] = {
     "timing": {
         "braking": "when you brake",
@@ -54,7 +52,6 @@ _M2_BOOST = re.compile(r"confidence \+([0-9.]+)")
 
 
 def _pct(confidence: float) -> str:
-    # Round like Diagnosis.to_dict so the text matches the number the UI shows.
     return f"{round(confidence, 3):.0%}"
 
 
@@ -65,12 +62,6 @@ def _join(items: list[str], word: str = "or") -> str:
 
 
 class ExplanationBuilder:
-    """Turns the engine's trace into plain-language text for the results screen.
-
-    Everything comes from the Diagnosis itself: the conditions it matched, the
-    ones it is missing, and the notes the meta-rules left on it.
-    """
-
     def __init__(self, kb: KnowledgeBase) -> None:
         self._labels = {
             q["id"]: {o["id"]: o["label"] for o in q.get("options", [])}
@@ -85,7 +76,6 @@ class ExplanationBuilder:
         return label[0].lower() + label[1:] if label else value
 
     def condition_text(self, cond: dict[str, Any]) -> str:
-        """One condition as it reads when it holds, e.g. 'you hear it when you brake'."""
         fact = cond["fact"]
         if "not" in cond:
             return f"you did not notice {self.value_text(fact, cond['not'])}"
@@ -102,7 +92,6 @@ class ExplanationBuilder:
         return f"{fact.replace('_', ' ')} is {text}"
 
     def missing_text(self, cond: dict[str, Any]) -> str:
-        """A condition that did not hold, phrased as what was not reported."""
         fact = cond["fact"]
         if "not" in cond:
             return f"you noticed {self.value_text(fact, cond['not'])}, which points away from this"
@@ -119,7 +108,6 @@ class ExplanationBuilder:
         return f"{fact.replace('_', ' ')} is not {text}"
 
     def note_text(self, note: str) -> str:
-        """Rewrite an engine meta-rule note for a driver."""
         m = re.match(r"M2: audio match \((\w+), ([0-9.]+)\) (agrees|disagrees)", note)
         if not m:
             return note
@@ -157,7 +145,6 @@ class ExplanationBuilder:
         return out
 
     def summary(self, result: dict[str, Any]) -> str:
-        """One or two sentences for the top of the results screen."""
         diagnoses: list[Diagnosis] = result["diagnoses"]
         if not diagnoses:
             return ("None of CarSense's rules match your answers closely enough to suggest a "

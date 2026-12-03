@@ -10,11 +10,6 @@ from carsense.audio.audio_clip import AudioClip
 
 
 def feature_vector(f: AudioFeatures) -> list[float]:
-    """Put each feature on a scale where equal steps mean roughly equal change.
-
-    Frequencies and rates are compared on a log scale, so 100 Hz vs 200 Hz
-    counts the same as 1000 Hz vs 2000 Hz.
-    """
     return [
         math.log2(max(f.dominant_pitch, 20.0)),
         f.loudness / 10.0,
@@ -33,15 +28,6 @@ FEATURE_NAMES = ["pitch", "loudness", "loudness range", "repetition", "periodici
 
 
 class AudioMatcher:
-    """Compares a recording with the reference clips and returns the closest sound.
-
-    Each feature is standardized with the mean and spread of the reference clips,
-    the recording is compared with every clip by Euclidean distance, and the
-    sound type of the nearest clip wins. Similarity is exp(-d / scale), where
-    scale is the typical distance between a reference clip and its nearest
-    neighbour, so a typical match scores about 0.37 and an exact one 1.0.
-    """
-
     def __init__(self, references: list[tuple[str, str, AudioFeatures]],
                  analyzer: AudioAnalyzer | None = None) -> None:
         if not references:
@@ -63,7 +49,6 @@ class AudioMatcher:
     @classmethod
     def from_clips(cls, clips_json: str | Path, analyzer: AudioAnalyzer | None = None
                    ) -> AudioMatcher:
-        """Load and analyze every clip listed in media/clips/clips.json."""
         clips_json = Path(clips_json)
         analyzer = analyzer or AudioAnalyzer()
         media = clips_json.parent.parent
@@ -93,7 +78,6 @@ class AudioMatcher:
 
     def rank(self, features: AudioFeatures, exclude: str | None = None
              ) -> list[dict[str, Any]]:
-        """Every sound type with its nearest clip, closest first."""
         v = self._standardize(feature_vector(features))
         best: dict[str, tuple[float, str]] = {}
         for clip_id, sound, ref in zip(self.ids, self.sounds, self._vectors):
@@ -116,5 +100,4 @@ class AudioMatcher:
         return self.match_features(self.analyzer.analyze(clip))
 
     def match(self, wav_path: str | Path) -> dict[str, Any]:
-        """What the Session Controller calls: {"sound": ..., "similarity": 0-1}."""
         return self.match_clip(AudioClip.load(wav_path))

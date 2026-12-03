@@ -1,8 +1,3 @@
-"""Time full API requests through the Flask app and save the numbers to report/logs.
-
-Run from backend/:  python tests/bench_app.py
-"""
-
 import io
 import json
 import platform
@@ -16,8 +11,8 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
-from app import create_app  # noqa: E402
-from carsense.controller.session_controller import SessionController  # noqa: E402
+from app import create_app
+from carsense.controller.session_controller import SessionController
 
 RUNS = 100
 UPLOAD_RUNS = 10
@@ -39,8 +34,6 @@ SCENARIOS = [
 
 
 class NoOpMatcher:
-    """Returns a fixed match so only the upload and ffmpeg conversion are timed."""
-
     def match(self, wav_path):
         return {"sound": "squealing", "similarity": 0.8}
 

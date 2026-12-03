@@ -1,12 +1,3 @@
-"""Leave-one-out accuracy of the AudioMatcher over the 27 reference clips.
-
-Each clip in turn is held out and matched against the other 26. Saves the
-accuracy per sound type, the confusion matrix and timings to
-report/logs/audio_eval.txt.
-
-Run from backend/:  python tests/eval_audio.py
-"""
-
 import json
 import platform
 import sys
@@ -18,9 +9,9 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
-from carsense.audio.audio_analyzer import AudioAnalyzer  # noqa: E402
-from carsense.audio.audio_clip import AudioClip  # noqa: E402
-from carsense.audio.audio_matcher import AudioMatcher  # noqa: E402
+from carsense.audio.audio_analyzer import AudioAnalyzer
+from carsense.audio.audio_clip import AudioClip
+from carsense.audio.audio_matcher import AudioMatcher
 
 CLIPS_JSON = REPO_ROOT / "media" / "clips" / "clips.json"
 OUT = REPO_ROOT / "report" / "logs" / "audio_eval.txt"

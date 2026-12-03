@@ -1,13 +1,3 @@
-"""Build the reference clips from sources.json.
-
-Downloads each Freesound preview into raw/ (not committed), trims it with
-ffmpeg to 16 kHz mono WAV peaking at -1 dBFS, then writes clips.json and
-../CREDITS.md.
-
-    python build_clips.py            build everything
-    python build_clips.py --suggest  print the loudest window in each source
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -65,7 +55,6 @@ def decode(path: Path) -> array.array:
 
 
 def loudest_window(samples: array.array, seconds: float, step: float = 0.25) -> tuple[float, float]:
-    """Return (start, rms) of the loudest window of the given length."""
     size, hop = int(seconds * SAMPLE_RATE), int(step * SAMPLE_RATE)
     if len(samples) <= size:
         return 0.0, 0.0
@@ -78,7 +67,6 @@ def loudest_window(samples: array.array, seconds: float, step: float = 0.25) -> 
 
 
 def peak_gain_db(raw: Path, start: float, duration: float) -> float:
-    """Gain that brings the excerpt's peak to PEAK_DB."""
     samples = decode(raw)
     first = int(start * SAMPLE_RATE)
     segment = samples[first:first + int(duration * SAMPLE_RATE)]

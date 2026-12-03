@@ -1,5 +1,3 @@
-// Shapes returned by the Flask API. See docs/http-api.md.
-
 export interface Option {
   id: string;
   label: string;

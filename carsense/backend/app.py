@@ -1,17 +1,3 @@
-"""CarSense Flask app: the HTTP layer in front of SessionController.
-
-Run from backend/ with the venv active:
-    python app.py                  http://localhost:5000
-    flask --app app run --debug    same, with auto reload
-
-Endpoints (see docs/http-api.md):
-    GET  /api/questions     questions and answer options, in order
-    GET  /api/clips         the 27 reference clips with playable URLs
-    POST /api/match         a recording in, {"sound", "similarity"} out
-    POST /api/diagnose      answers (and optional audio or recording) in, results out
-    GET  /media/<path>      reference clips, part images and videos
-"""
-
 from __future__ import annotations
 
 import json
@@ -42,7 +28,6 @@ def _error(status: int, message: str, errors: list[str] | None = None):
 
 
 def _read_request() -> tuple[Any, Any, bytes | None]:
-    """Answers, audio match and recording bytes from a JSON or multipart request."""
     if request.files or request.form:
         try:
             answers = json.loads(request.form.get("answers") or "{}")

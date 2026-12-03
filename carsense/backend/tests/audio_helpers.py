@@ -1,5 +1,3 @@
-"""Synthetic signals for the audio tests."""
-
 import array
 import math
 import random
@@ -18,7 +16,6 @@ def noise(seconds=2.0, amp=0.3, seed=1):
 
 
 def clicks(per_second, seconds=3.0, freq=1500.0):
-    """Short decaying bursts at a fixed rate, like a tick or knock."""
     out = [0.0] * int(seconds * RATE)
     period = int(RATE / per_second)
     burst = int(0.015 * RATE)

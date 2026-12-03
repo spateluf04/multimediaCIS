@@ -9,12 +9,6 @@ from pathlib import Path
 
 @dataclass
 class AudioClip:
-    """Mono audio samples in [-1, 1] with their sample rate.
-
-    Used for both the reference clips and the user's recording, which the
-    Session Controller has already converted to 16 kHz mono WAV.
-    """
-
     samples: list[float]
     sample_rate: int
     id: str = ""
@@ -31,7 +25,6 @@ class AudioClip:
 
     @classmethod
     def load(cls, path: str | Path, id: str = "", sound_type: str | None = None) -> AudioClip:
-        """Read an 8- or 16-bit PCM WAV; stereo is mixed down to mono."""
         path = Path(path)
         try:
             with wave.open(str(path)) as w:

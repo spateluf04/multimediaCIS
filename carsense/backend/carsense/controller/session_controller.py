@@ -14,27 +14,22 @@ MEDIA_URL = "/media"
 
 
 class Matcher(Protocol):
-    """What the controller needs from the audio matcher."""
-
     def match(self, wav_path: Path) -> dict[str, Any]: ...
 
 
 class BadRequest(ValueError):
-    """The request is wrong; `errors` lists every problem found."""
-
     def __init__(self, errors: list[str]) -> None:
         super().__init__("; ".join(errors))
         self.errors = errors
 
 
 class AudioUnavailable(RuntimeError):
-    """A recording was sent but cannot be analyzed on this server."""
+    pass
 
 
 def load_matcher(clips_json: Path) -> Matcher | None:
-    """Load the AudioMatcher from carsense.audio if it is there yet."""
     try:
-        from carsense.audio.audio_matcher import AudioMatcher  # type: ignore
+        from carsense.audio.audio_matcher import AudioMatcher
     except ImportError:
         return None
     if hasattr(AudioMatcher, "from_clips"):
@@ -43,7 +38,6 @@ def load_matcher(clips_json: Path) -> Matcher | None:
 
 
 def media_url(path: str | None) -> str | None:
-    """Local media paths become /media/... URLs; web links are left alone."""
     if not path:
         return None
     if path.startswith(("http://", "https://", "/")):
@@ -52,12 +46,6 @@ def media_url(path: str | None) -> str | None:
 
 
 class SessionController:
-    """Takes a request from the UI and returns everything the results screen shows.
-
-    answers (+ audio match) -> WorkingMemory -> InferenceEngine -> ExplanationBuilder,
-    with each diagnosis joined to its part's images, video and cost range.
-    """
-
     def __init__(
         self,
         kb: KnowledgeBase,
@@ -84,11 +72,9 @@ class SessionController:
             matcher = load_matcher(clips_json)
         return cls(kb, clips, matcher)
 
-    # GET /api/questions
     def questions(self) -> list[dict[str, Any]]:
         return self.kb.questions()
 
-    # GET /api/clips
     def clips(self) -> list[dict[str, Any]]:
         labels = {o["id"]: o["label"] for o in self._questions["sound"]["options"]}
         return [
@@ -159,7 +145,6 @@ class SessionController:
             raise BadRequest(errors)
         return {"sound": sound, "similarity": round(float(similarity), 3)}
 
-    # POST /api/match, and the recording part of POST /api/diagnose
     def match_recording(self, data: bytes) -> dict[str, Any]:
         if self.matcher is None:
             raise AudioUnavailable("audio matching is not available on this server yet")
@@ -167,7 +152,7 @@ class SessionController:
             raise AudioUnavailable("ffmpeg is not installed on this server")
         result = self.converter.with_wav(data, self.matcher.match)
         try:
-            return self.validate_audio(result)  # type: ignore[return-value]
+            return self.validate_audio(result)
         except BadRequest as e:
             raise RuntimeError(f"audio matcher returned {result!r}") from e
 
@@ -177,7 +162,6 @@ class SessionController:
         part["video"] = media_url(part["video"])
         return part
 
-    # POST /api/diagnose
     def diagnose(self, answers: Any, audio: Any = None) -> dict[str, Any]:
         answers = self.validate_answers(answers)
         audio = self.validate_audio(audio)

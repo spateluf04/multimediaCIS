@@ -1,11 +1,3 @@
-"""Refresh the test logs and build the report .docx with pandoc.
-
-Run from the repo root or report/ with the backend venv active:
-    python report/build_report.py
-    python report/build_report.py --skip-tests   only rebuild the .docx
-    python report/build_report.py --pdf          also export the PDF with LibreOffice
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -53,7 +45,6 @@ def refresh_logs() -> None:
 
 
 def make_reference() -> None:
-    """Pandoc's default styles with Calibri 11 pt body text and smaller code."""
     data = subprocess.run([tool("pandoc"), "--print-default-data-file", "reference.docx"],
                           capture_output=True, check=True).stdout
     edits = {

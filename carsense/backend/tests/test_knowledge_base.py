@@ -61,7 +61,6 @@ def test_rules_returns_copy(kb):
 
 
 def answers_for(rule):
-    """Smallest set of answers that satisfies every condition of a rule."""
     answers = {}
     for cond in rule.conditions:
         if "not" in cond:

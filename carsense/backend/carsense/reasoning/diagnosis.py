@@ -10,8 +10,6 @@ KINDS = ("fired", "partial")
 
 @dataclass
 class Diagnosis:
-    """One ranked result returned by the inference engine."""
-
     rule_id: str
     problem: str
     part_id: str

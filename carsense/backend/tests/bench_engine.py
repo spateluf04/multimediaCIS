@@ -1,8 +1,3 @@
-"""Time InferenceEngine.run and save the numbers to report/logs.
-
-Run from backend/:  python tests/bench_engine.py
-"""
-
 import platform
 import sys
 import time
@@ -13,9 +8,9 @@ BACKEND_DIR = Path(__file__).resolve().parents[1]
 REPO_ROOT = BACKEND_DIR.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
-from carsense.knowledge.knowledge_base import KnowledgeBase  # noqa: E402
-from carsense.reasoning.inference_engine import InferenceEngine  # noqa: E402
-from carsense.reasoning.working_memory import WorkingMemory  # noqa: E402
+from carsense.knowledge.knowledge_base import KnowledgeBase
+from carsense.reasoning.inference_engine import InferenceEngine
+from carsense.reasoning.working_memory import WorkingMemory
 
 RUNS = 100
 

@@ -7,8 +7,6 @@ SOURCES = ("user", "audio")
 
 @dataclass(frozen=True)
 class Fact:
-    """A single piece of evidence, like sound=squealing."""
-
     name: str
     value: str
     source: str = "user"

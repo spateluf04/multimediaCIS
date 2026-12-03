@@ -8,8 +8,6 @@ AUDIO_FACT = "audio_match"
 
 
 class WorkingMemory:
-    """The facts known about the current session."""
-
     def __init__(self) -> None:
         self._facts: dict[str, set[Fact]] = {}
 
@@ -44,7 +42,6 @@ class WorkingMemory:
     def from_answers(
         cls, answers: dict[str, Any], audio: dict[str, Any] | None = None
     ) -> WorkingMemory:
-        """Build memory from the request answers and an optional audio match."""
         wm = cls()
         for name, answer in answers.items():
             items = [answer] if isinstance(answer, str) else (answer or [])
