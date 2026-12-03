@@ -65,7 +65,13 @@ Table: Table 2. Languages, libraries and tools.
 
 ## User Interface
 
-[UI owner: the screens and how the user moves through them, how reference clips are played, how recording and upload work. Figure 4 goes here; Figure 5 can go here or in Section 2.3.]
+*Author: Sheehan Rahman*
+
+The user interface is a single-page TypeScript web app built with Vite (`frontend/src/`). This page asks the user questions about the noise they are hearing from their vehicle, with descriptions and example audio clips to reference. They then select other identifying information, like when the sound occurs and where it seems to come from. Figure 4 shows these four guided questions from `kb/questions.json` with radio buttons or checkboxes for selection, as well as the three play buttons for listening to the example audio. These are played through one shared audio element, so starting a clip stops the previous one.
+
+An optional fifth step is recording a 5-30 second audio clip through the browser or uploading an audio file. The recording is played back and sent to `/api/match`, and the closest reference sound and its similarity are shown before diagnosing. A recording supports the user's answers without overriding them. If audio matching is not available on the server, this step is replaced by a short message and diagnosis continues with the user's answers. 
+
+Diagnosis requires at least the first question to be answered: a sound must be chosen before clicking Diagnose. After selecting symptoms and clicking Diagnose, the results screen (Figure 5) is shown. In case of a critical diagnosis, this screen prioritizes safety by showing a clear warning above the results suggesting the user stops driving their car. There is also a similar warning message for other scenarios like when CarSense is unable to give a confident diagnosis. Below the warning messages, if one is required, are the results in detail. This shows the likely cause, confidence level, and urgency of the issue. Then, this is followed by cards showing key information: safety to continue driving, repair cost, and part to repair. Below this is a summary of the part and what happens when it is worn down or damaged. At the bottom of the component comes the system's reasoning for its diagnosis and score. After reading results, the user can change answers, with previous choices kept, or start over.
 
 ![](screenshots/fig4_questions.png)
 
@@ -103,7 +109,35 @@ Errors are always JSON with an `error` message: 400 for bad input or a file that
 
 ## Audio Analyzer and Matcher
 
-[Audio owner: how dominant pitch, loudness and repetition rate are extracted, how a recording is compared with the 27 reference clips, and how the similarity score is computed. Include a snippet of the key function.]
+*Author: Kush Patel*
+
+The audio part takes a recording and figures out which car sound it is closest to. It is built only with Python's standard library, so it doesn't need any extra installs (Table 2). `AudioClip` opens the recording, which the Session Controller has already turned into a standard WAV file. `AudioAnalyzer` then looks at the first 10 seconds and measures three main things. The dominant pitch is how high or low the sound mostly is. The loudness is how loud the sound is on average and how much it goes up and down. The repetition rate is how often the sound repeats, like a knock or a tick happening a few times a second, along with how steady that repeating is. It also measures a few extra things about the sound, such as how bright or noisy it is, which helps tell apart sounds like hissing and whining.
+
+`AudioMatcher` measures all 27 reference clips once when the server starts. When a recording comes in, it measures the recording the same way and puts the numbers on the same scale so no single measurement counts more than the others. It then finds the reference clip that is closest to the recording, and that clip's sound type is the answer (Figure 10). It also gives a similarity score from 0 to 1, where 1 means a perfect match.
+
+```python
+def rank(self, features: AudioFeatures, exclude: str | None = None):
+    v = self._standardize(feature_vector(features))
+    best: dict[str, tuple[float, str]] = {}
+    for clip_id, sound, ref in zip(self.ids, self.sounds, self._vectors):
+        if clip_id == exclude:
+            continue
+        d = self._distance(v, ref)
+        if sound not in best or d < best[sound][0]:
+            best[sound] = (d, clip_id)
+    ranked = sorted(best.items(), key=lambda kv: kv[1][0])
+    return [{"sound": s, "clip": c, "distance": round(d, 4),
+             "similarity": round(math.exp(-d / self.scale), 3)}
+            for s, (d, c) in ranked]
+
+def match(self, wav_path: str | Path) -> dict[str, Any]:
+    top = self.rank(self.analyzer.analyze(AudioClip.load(wav_path)))[0]
+    return {"sound": top["sound"], "similarity": top["similarity"]}
+```
+
+*Figure 10. `AudioMatcher.rank` and `match`, called by the Session Controller for every recording.*
+
+The Session Controller calls `match()` and gets back the closest sound and its similarity score. This becomes the audio fact that meta-rule M2 uses to raise confidence when the recording agrees with the driver's answers. The `exclude` option lets us leave one clip out, which is how we tested each clip against the other 26 in Section 3.4.
 
 ## Knowledge Base
 
@@ -223,10 +257,12 @@ In the first run the recording raises R1 from 0.70 to 0.90 through M2. In the se
 - With every rule at certainty 0.70 and a partial factor of 0.6, a partial match needs at least 72% of its conditions to reach the 0.30 threshold. In practice only R8, which has four conditions, can appear as an alternative; a three-condition rule matching two of three scores 0.28 and is dropped.
 - The engine does not chain rules, and all twelve rules share the same certainty instead of values tuned per rule by the expert.
 - Only CC0 reference clips were used. Knocking and squealing are real recordings of those faults, but some clicking, ticking and grinding clips are stand-ins (for example a 12 V solenoid for a starter click, and engine idle for lifter tick) because no CC0 recording of the exact fault was available.
-- [Audio owner: limitations of the audio features and matcher.]
+- Most of the measurements are averaged over the whole recording, so steady background noise from the engine or road can drown out short sounds like knocks, ticks and clunks.
+- There are only three reference clips for each sound, so a recording made in a noisy place or on a different phone may not be close to any of them. The similarity score shows how close the closest clip is, not how likely the answer is to be right.
 - The controller keeps no session state between requests: each diagnosis is computed from scratch, which is fast (Table 5) but means there is no history of earlier attempts.
 - A recording is limited to 30 seconds and 10 MB and needs ffmpeg on the server. Without the audio matcher or ffmpeg the API still diagnoses from answers but refuses recordings with HTTP 503.
-- [Sheehan: limitations of the interface.]
+- The interface depends on the backend being running and has no offline mode; if the server cannot be reached it shows an error with a retry button.
+- The results screen could give more information about the part, including pictures and videos or references to external articles.
 
 # Testing and Evaluation
 
@@ -248,7 +284,7 @@ Table: Table 3. Test cases.
 | `test_audio_analyzer.py`, `test_audio_matcher.py` | Features of synthetic tones, noise and clicks; all 27 clips; matching, ranking, leave-one-out above chance; a recording through the API | 70 | Pass |
 | `test_explanation.py` | Wording of every condition type and answer, meta-rule notes, warnings, summaries, every rule's explanation | 34 | Pass |
 | `test_app.py` | All endpoints, the two API examples, part and explanation in each result, 22 kinds of bad input, recording conversion, upload limits, missing matcher or ffmpeg, part details | 62 | Pass |
-| [Sheehan] | [UI tests or manual checklist] | [n] | [result] |
+| Manual UI checklist | All questions load, single and multi selections work, example clips play, Diagnose button blocked without an answer to Q1, recording and upload work, critical warnings shown above results, results render with likely causes and confidence scores, Change answers button keeps selections, Start over button removes selections | 9 | Pass |
 
 ## Inference Output
 
@@ -296,7 +332,11 @@ Table: Table 5. Performance timings.
 
 ## Audio Matching Accuracy
 
-[Audio owner: Table 4, leave-one-out accuracy over the 27 reference clips (3 per sound type) and the confusion matrix. Comment on which sound types are confused and why.]
+To test the matcher, we took each of the 27 reference clips out one at a time and checked whether the other 26 matched it to the right sound (Table 4). It got the right sound for 9 of 27 clips, which is 33% compared with 11% from random guessing, and the right sound was in its top three picks almost half the time. The full results are in `report/logs/audio_eval.txt`.
+
+Hissing was matched correctly every time because it sounds like steady noise, which is very different from the other sounds. Squealing, clicking and humming were right 2/3 times. Knocking, ticking, clunking and whining were the hardest and often got mixed up with each other. These clips all have a steady engine sound in the background, and since most of our measurements are averaged over the whole clip, that background sound covers up the short knocks and ticks that make them different. Some of the clips are also stand-ins rather than real recordings of that problem, and with only 2 other clips of each sound to compare against, 1 unusual clip can throw off the match.
+
+Because of this, the audio match only supports the driver's answers and never replaces them. If it agrees, confidence goes up, and if it disagrees, the system just adds a note (Section 3.5).
 
 Table: Table 4. Audio matching accuracy (leave-one-out).
 
@@ -317,7 +357,9 @@ Table: Table 4. Audio matching accuracy (leave-one-out).
 
 Bad input is rejected at the controller before it reaches the engine. Unknown questions or options, a list where one answer is expected, a similarity outside 0 to 1, and malformed JSON all return HTTP 400 with every problem listed in one response, so the UI can show them together. Missing and blank answers are allowed: with no answers at all the engine returns no diagnosis, M3 marks the result uncertain and the driver is told to see a mechanic. Diagnosis never depends on a recording. A file that is not audio, an empty file or one shorter than half a second returns 400 with a plain message; a file over 10 MB returns 413; a long recording is cut to 30 seconds. A recording that disagrees with the driver's chosen sound only adds a note, and an audio match with no answers produces no diagnosis, so a noisy recording cannot cause a wrong result on its own. All of these cases are in `test_app.py`.
 
-[Sheehan: feedback from the user trials. Samir: Himal Patel's review of the reference clips.]
+User trials were conducted with each run testing a different scenario pointing to a different diagnosis, with varying urgencies and confidence levels. These trials showed that the app's flow works as intended, and has an intuitive UI/UX to make it simple for user's to navigate and receive a diagnosis given their car's symptoms.
+
+[Samir: Himal Patel's review of the reference clips.]
 
 # Results
 
@@ -330,7 +372,7 @@ Table: Table 6. Summary of test results.
 | Backend core (reasoning and knowledge base) | 188 | 188 | 0.1 ms per diagnosis |
 | Session Controller and Explanation Module | 96 | 96 | 0.35 ms per request |
 | Audio Analyzer and Matcher | 70 tests; 27 clips left out in turn | 70 tests; 9 of 27 clips | 33% leave-one-out accuracy (chance 11%) |
-| [Sheehan: UI trials] | | | |
+| User interface | 9-item manual test checklist | 9 | |
 
 # Discussion and Improvements
 
@@ -391,6 +433,38 @@ def explain(self, d: Diagnosis) -> dict[str, Any]:
         "notes": [self.note_text(n) for n in d.notes],
         "advice": f"Urgency: {d.urgency}. Safe to drive: {d.safe}. Repair cost: {d.cost}.",
     }
+```
+
+**Audio Analyzer and Matcher (Kush Patel).** Full source: `backend/carsense/audio/audio_clip.py`, `backend/carsense/audio/audio_analyzer.py`, and `backend/carsense/audio/audio_matcher.py`.
+
+```python
+def analyze(self, clip: AudioClip) -> AudioFeatures:
+    rate = clip.sample_rate
+    x = clip.samples[: int(self.MAX_SECONDS * rate)]
+    if len(x) < self.FRAME:
+        raise ValueError(f"{clip.id or 'clip'}: too short to analyze "
+                         f"({len(x) / rate:.2f} s)")
+    spectrum, centroids, flatness, frame_db = self._spectral(x, rate)
+    bin_hz = rate / self.FRAME
+    lo = max(1, int(self.MIN_PITCH / bin_hz))
+    hi = min(len(spectrum) - 2, int(self.MAX_PITCH / bin_hz))
+    peak = max(range(lo, hi + 1), key=lambda k: spectrum[k])
+    pitch = min(max(self._interpolate(spectrum, peak) * bin_hz, self.MIN_PITCH), self.MAX_PITCH)
+    loud = [d for d in frame_db if d > SILENCE_DB] or [SILENCE_DB]
+    repetition_rate, periodicity = self._repetition(x, rate)
+    ...
+
+def feature_vector(f: AudioFeatures) -> list[float]:
+    return [
+        math.log2(max(f.dominant_pitch, 20.0)),
+        f.loudness / 10.0,
+        f.loudness_range / 5.0,
+        math.log2(1.0 + f.repetition_rate) * f.periodicity,
+        f.periodicity,
+        math.log2(max(f.spectral_centroid, 20.0)),
+        math.log10(max(f.spectral_flatness, 1e-4)),
+        math.log2(max(f.zero_crossing_rate, 20.0)),
+    ] + [math.log10(max(b, 1e-4)) for b in f.band_energy]
 ```
 
 # Appendix B: Full Test Table {-}
