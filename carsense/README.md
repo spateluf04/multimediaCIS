@@ -17,7 +17,6 @@ kb/             rules.json, parts.json, questions.json
 media/          reference clips, part images, videos, CREDITS.md
 frontend/       TypeScript UI (Vite)
 docs/           core-api.md, the contract between modules
-report/         Milestone 3 report, figures, screenshots, logs
 ```
 
 ## Requirements
@@ -77,16 +76,6 @@ From `backend/` with the venv active:
 ```
 python -m pytest -q
 ```
-
-## Report
-
-Edit `report/CarSense_Milestone3_Report.md`, then rebuild the Word file from `backend/` with the venv active:
-
-```
-python ../report/build_report.py
-```
-
-This reruns the tests and timing scripts, saves the logs to `report/logs/`, and writes `report/CarSense_Milestone3_Report.docx`. Add `--skip-tests` to only rebuild the document, and `--pdf` to also export `report/CarSense_Milestone3_Report.pdf` (needs LibreOffice; otherwise save the .docx as PDF from Word). Put figures in `report/figures/` and screenshots in `report/screenshots/`.
 
 ## Module contract
 

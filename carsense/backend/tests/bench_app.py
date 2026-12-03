@@ -91,9 +91,6 @@ def main() -> None:
     lines += ["", f"App startup (load and validate kb, build controller): {startup_ms:.2f} ms"]
     report = "\n".join(lines) + "\n"
     print(report)
-    out = REPO_ROOT / "report" / "logs" / "api_timing.txt"
-    out.write_text(report, encoding="utf-8")
-    print(f"Saved to {out.relative_to(REPO_ROOT)}")
 
 
 if __name__ == "__main__":

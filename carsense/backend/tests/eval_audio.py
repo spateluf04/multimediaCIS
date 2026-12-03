@@ -14,7 +14,6 @@ from carsense.audio.audio_clip import AudioClip
 from carsense.audio.audio_matcher import AudioMatcher
 
 CLIPS_JSON = REPO_ROOT / "media" / "clips" / "clips.json"
-OUT = REPO_ROOT / "report" / "logs" / "audio_eval.txt"
 
 
 def evaluate() -> dict:
@@ -82,8 +81,6 @@ def report(r: dict) -> str:
 def main() -> None:
     text = report(evaluate())
     print(text)
-    OUT.write_text(text, encoding="utf-8")
-    print(f"Saved to {OUT.relative_to(REPO_ROOT)}")
 
 
 if __name__ == "__main__":
